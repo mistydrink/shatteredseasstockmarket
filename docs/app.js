@@ -1,5 +1,6 @@
 import { Chart } from './chart.js'
 import { API } from './config.js'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -64,6 +65,7 @@ function percent({ diff, pct }) {
 function segments(el, options, active, choose) {
   html(el, options.map(([text, value]) => `<button type="button" data-value="${value}">${text}</button>`).join(''))
   for (const button of el.children) button.setAttribute('aria-pressed', button.dataset.value === String(active))
+  slide(el)
   el.onclick = e => {
     const button = e.target.closest('button')
     if (button) choose(options[[...el.children].indexOf(button)][1])
@@ -78,13 +80,13 @@ function spark(stock) {
   const d = values.map((v, i) => `${i ? 'L' : 'M'}${(i / (values.length - 1) * 68).toFixed(1)} ${(span ? 26 - (v - low) / span * 24 : 14).toFixed(1)}`).join('')
   const diff = stock.price - values[0]
   const color = diff > 0 ? 'var(--up)' : diff < 0 ? 'var(--down)' : 'var(--soft)'
-  return `<svg viewBox="0 0 68 28" aria-hidden="true"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+  return `<svg viewBox="0 0 68 28" aria-hidden="true"><path pathLength="1" d="${d}" fill="none" stroke="${color}" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/></svg>`
 }
 
 function renderList(before) {
   const list = $('list')
   if (!list.children.length) {
-    list.innerHTML = data.stocks.map(stock => `<button type="button" class="row" data-id="${stock.id}"></button>`).join('')
+    list.innerHTML = data.stocks.map((stock, i) => `<button type="button" class="row" style="--i:${i}" data-id="${stock.id}"></button>`).join('')
   }
   data.stocks.forEach((stock, i) => {
     const row = list.children[i]
@@ -104,7 +106,8 @@ function renderHead() {
   const stock = current()
   const move = change(stock)
   html($('stockName'), `${ticker(stock)}<small>${stock.name}</small>`)
-  $('stockPrice').textContent = price(stock.price)
+  $('stockPrice').classList.add('rolls')
+  roll($('stockPrice'), price(stock.price))
   $('stockChange').className = 'delta ' + tone(move.diff)
   $('stockChange').textContent = move.diff ? `${percent(move)} from ${price(move.last)}` : ''
   chart.canvas.setAttribute('aria-label', `${ticker(stock)} ${price(stock.price)}`)
@@ -150,10 +153,12 @@ async function send(button, action, body, done) {
     round++
     apply(result)
     if (done) say(done)
+    pop(button)
     return true
   } catch (error) {
     if (error.status === 401) return signedOut()
     say(error.status ? error.message : 'Connection lost', true)
+    shake(button)
     refresh()
   } finally {
     delete button.dataset.busy
@@ -249,7 +254,9 @@ async function submit(e) {
   }
   const qty = parse($('qty').value)
   if (ui.side === 'boost') {
-    await send(button, 'boost', { amount: qty * 100, price: stock.price }, `${ticker(stock)} is now ${price(stock.price + qty / 10)}`)
+    const from = button.getBoundingClientRect()
+    const done = await send(button, 'boost', { amount: qty * 100, price: stock.price }, `${ticker(stock)} is now ${price(stock.price + qty / 10)}`)
+    if (done) coins(from, chart.tip())
     return
   }
   await send(button, 'trade', { side: ui.side, stock: stock.id, qty, price: stock.price },
@@ -282,22 +289,34 @@ function renderPeople() {
   const ranked = [...data.players].sort((a, b) => b.equity - a.equity)
   ui.person ??= admin ? ranked[0].id : data.me.id
   const person = data.players.find(player => player.id === ui.person)
-  html($('people'), ranked.map(player =>
-    `<button type="button" class="card" data-person="${player.id}" aria-pressed="${player.id === person.id}">${face(player)}<b>${player.name}</b><span>${cash(player.equity)}</span></button>`).join(''))
+  reorder($('people'), 'person', () => html($('people'), ranked.map((player, i) =>
+    `<button type="button" class="card" style="--i:${i}" data-person="${player.id}" aria-pressed="${player.id === person.id}">${face(player)}<b>${player.name}</b><span>${cash(player.equity)}</span></button>`).join('')))
+
+  html($('person'), `<div class="person-head">${face(person)}<div><h2>${person.name}</h2><p class="rolls" id="worth"></p></div></div>`)
+  roll($('worth'), cash(person.equity))
 
   const free = Math.max(0, person.free)
   let value = 0
   let gain = 0
-  const parts = data.stocks.filter(stock => person.pos[stock.id]).map(stock => {
-    const { q, basis } = person.pos[stock.id]
+  const parts = [...data.stocks.map(stock => {
+    const { q, basis } = person.pos[stock.id] ?? { q: 0, basis: 0 }
     const size = Math.abs(q) * stock.price
     value += size
     gain += q > 0 ? size - basis : basis - size
-    return `<i class="${q < 0 ? 'short' : ''}" style="flex:${size} 0 0;--tint:${tint(data.stocks, stock.id)}"></i>`
+    return { size, short: q < 0, color: tint(data.stocks, stock.id) }
+  }), { size: free, short: false, color: 'var(--lifted)' }]
+  html($('stats'), `<div><dt>Cash</dt><dd>${cash(free)}</dd></div><div><dt>Holdings</dt><dd>${cash(value)}</dd></div><div><dt>Profit</dt><dd class="${tone(gain)}">${signed(gain)}</dd></div>`)
+  const split = $('split')
+  if (!split.children.length) {
+    split.innerHTML = parts.map(part => `<i style="flex:0 0 0;--tint:${part.color}"></i>`).join('')
+    void split.offsetWidth
+  }
+  const whole = value + free
+  parts.forEach((part, i) => {
+    split.children[i].style.flexGrow = whole ? part.size / whole : 0
+    split.children[i].classList.toggle('short', part.short)
+    split.children[i].classList.toggle('none', !part.size)
   })
-  html($('person'), `<div class="person-head">${face(person)}<div><h2>${person.name}</h2><p>${cash(person.equity)}</p></div></div>
-    <dl class="stats"><div><dt>Cash</dt><dd>${cash(free)}</dd></div><div><dt>Holdings</dt><dd>${cash(value)}</dd></div><div><dt>Profit</dt><dd class="${tone(gain)}">${signed(gain)}</dd></div></dl>
-    <div class="split" aria-hidden="true">${parts.join('')}<i style="flex:${free} 0 0;--tint:var(--lifted)"></i></div>`)
 
   $('money').hidden = !admin
   const self = person.id === data.me.id
@@ -307,8 +326,16 @@ function renderPeople() {
   html($('book'), ui.tab === 'activity' ? activity() : holdings(person))
 }
 
+function enterPerson() {
+  const head = $('person')
+  head.classList.remove('swap')
+  void head.offsetWidth
+  head.classList.add('swap')
+}
+
 function renderPage() {
   const now = page()
+  const moved = document.body.dataset.page !== now
   document.body.dataset.page = now
   $('marketPage').hidden = now !== 'market'
   $('peoplePage').hidden = now !== 'portfolios'
@@ -316,6 +343,10 @@ function renderPage() {
     if (link.hash === '#' + now) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
   }
+  slide($('pages'))
+  if (!moved) return
+  enter($(now === 'market' ? 'marketPage' : 'peoplePage'))
+  if (now === 'market' && chart.id) chart.intro()
 }
 
 function apply(next) {
@@ -410,8 +441,10 @@ $('book').addEventListener('click', e => {
 $('people').addEventListener('click', e => {
   const card = e.target.closest('.card')
   if (!card) return
+  if (ui.person === card.dataset.person) return
   ui.person = card.dataset.person
   renderPeople()
+  enterPerson()
 })
 
 $('money').addEventListener('submit', async e => {
@@ -427,7 +460,9 @@ $('money').addEventListener('submit', async e => {
   if (done) input.value = ''
 })
 
-$('bailout').addEventListener('click', e => send(e.currentTarget, 'bailout', {}, 'Misty Conglomerate bailed you out'))
+$('bailout').addEventListener('click', async e => {
+  if (await send(e.currentTarget, 'bailout', {}, 'Misty Conglomerate bailed you out')) shares()
+})
 
 window.addEventListener('hashchange', () => {
   if (!data) return
@@ -456,6 +491,7 @@ $('loginForm').addEventListener('submit', async e => {
     apply(next)
   } catch (error) {
     $('loginError').textContent = error.status ? error.message : 'Connection lost'
+    shake(form)
   }
   button.disabled = false
 })
