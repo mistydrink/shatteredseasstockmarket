@@ -1,11 +1,11 @@
 import { randomBytes, randomInt, scryptSync } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { STOCKS } from '../lib/roster.js'
+import { PLAYERS } from '../lib/roster.js'
 
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
 const part = () => Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('')
-const people = [...STOCKS.map(({ id, name }) => ({ id, name, role: 'player' })), { id: 'admin', name: 'Admin', role: 'admin' }]
+const people = [...PLAYERS.map(({ id, name }) => ({ id, name, role: 'player' })), { id: 'admin', name: 'Admin', role: 'admin' }]
 
 const lines = []
 const accounts = people.map(person => {
