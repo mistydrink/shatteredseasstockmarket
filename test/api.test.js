@@ -70,3 +70,11 @@ test('simultaneous trades all land', async t => {
   const state = await (await call('state', null, as('admin'))).json()
   for (const id of players) assert.equal(state.players.find(player => player.id === id).pos.bag.q, 100)
 })
+
+test('Bushgod is a stock without an account', async t => {
+  const { call, as } = await boot(t)
+  assert.equal((await call('state', null, as('bushgod'))).status, 401)
+  const state = await (await call('state', null, as('admin'))).json()
+  assert.ok(state.stocks.some(stock => stock.id === 'bushgod'))
+  assert.ok(!state.players.some(player => player.id === 'bushgod'))
+})
