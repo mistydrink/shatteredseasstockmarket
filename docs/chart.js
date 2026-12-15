@@ -31,6 +31,11 @@ export class Chart {
     this.hover = null
     this.offset = 0
     this.shown = null
+    this.tween = null
+    this.opening = null
+    this.shownPart = 1
+    this.beat = host.querySelector('.beat')
+    host.addEventListener('animationend', e => { if (e.animationName.startsWith('wave')) delete host.dataset.wave })
     const css = getComputedStyle(document.documentElement)
     this.color = name => css.getPropertyValue(name).trim()
     new ResizeObserver(() => this.resize()).observe(host)
@@ -42,28 +47,70 @@ export class Chart {
 
   set(id, hist, serverNow) {
     this.offset = serverNow - Date.now()
-    const target = hist.at(-1)[1]
-    const from = id === this.id && this.shown !== null ? this.shown : target
-    if (id !== this.id) this.view = null
-    this.id = id
     this.hist = hist
-    cancelAnimationFrame(this.frame)
-    if (from === target || still.matches) {
+    const target = hist.at(-1)[1]
+    if (id !== this.id) {
+      this.id = id
+      this.view = null
+      this.tween = null
+      this.shown = target
+      return this.intro()
+    }
+    if (target === (this.tween?.target ?? this.shown)) return this.draw()
+    if (still.matches) {
       this.shown = target
       return this.draw()
     }
-    const start = performance.now()
+    this.react(target > this.shown)
+    this.tween = { from: this.shown, target, start: performance.now() }
+    this.run()
+  }
+
+  react(up) {
+    const host = this.canvas.parentElement
+    delete host.dataset.wave
+    this.beat.classList.remove('hit')
+    void host.offsetWidth
+    host.dataset.wave = up ? 'up' : 'down'
+    this.beat.classList.add('hit')
+  }
+
+  intro() {
+    if (still.matches) return this.draw()
+    this.opening = performance.now()
+    this.shownPart = 0
+    this.draw()
+    this.run()
+  }
+
+  run() {
+    if (this.frame) return
     const tick = time => {
-      const k = Math.min(1, Math.max(0, (time - start) / 450))
-      this.shown = from + (target - from) * (1 - (1 - k) ** 3)
+      this.frame = 0
+      if (this.tween) {
+        const { from, target, start } = this.tween
+        const k = Math.min(1, Math.max(0, (time - start) / 750))
+        this.shown = k < 1 ? from + (target - from) * (1 - (1 - k) ** 4) : target
+        if (k === 1) this.tween = null
+      }
+      if (this.opening !== null) {
+        const k = Math.min(1, Math.max(0, (time - this.opening) / 1000))
+        this.shownPart = k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2
+        if (k === 1) this.opening = null
+      }
       this.draw()
-      if (k < 1) this.frame = requestAnimationFrame(tick)
+      if (this.tween || this.opening !== null) this.frame = requestAnimationFrame(tick)
     }
     this.frame = requestAnimationFrame(tick)
   }
 
-  setRange(range) { this.range = range; this.view = null; this.draw() }
-  setStyle(style) { this.style = style; this.draw() }
+  tip() {
+    const box = this.canvas.getBoundingClientRect()
+    return { x: box.left + this.spot.x, y: box.top + this.level(this.tween?.target ?? this.shown) }
+  }
+
+  setRange(range) { this.range = range; this.view = null; this.intro() }
+  setStyle(style) { this.style = style; this.intro() }
 
   bounds() {
     if (this.view) return this.view
@@ -122,10 +169,10 @@ export class Chart {
   }
 
   resize() {
-    const box = this.canvas.parentElement.getBoundingClientRect()
+    const host = this.canvas.parentElement
     const dpr = devicePixelRatio || 1
-    this.w = box.width
-    this.h = box.height
+    this.w = host.clientWidth
+    this.h = host.clientHeight
     this.canvas.width = Math.round(this.w * dpr)
     this.canvas.height = Math.round(this.h * dpr)
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -226,9 +273,9 @@ export class Chart {
     const tone = this.color(rising ? '--up' : '--down')
     ctx.save()
     ctx.beginPath()
-    ctx.rect(0, 0, right, foot)
-    ctx.clip()
     const tip = Math.min(X(now), right)
+    ctx.rect(0, 0, this.shownPart < 1 ? tip * this.shownPart : right, foot)
+    ctx.clip()
     if (this.style === 'line' && points.length) {
       ctx.beginPath()
       ctx.moveTo(X(points[0][0]), Y(points[0][1]))
@@ -274,6 +321,11 @@ export class Chart {
     ctx.restore()
 
     const y = Y(this.shown)
+    this.spot = { x: tip, y }
+    this.level = Y
+    this.beat.style.transform = `translate(${tip}px, ${y}px)`
+    this.beat.style.color = tone
+    this.beat.classList.toggle('on', this.shownPart === 1 && now <= b && tip >= 0)
     ctx.setLineDash([2, 4])
     ctx.lineWidth = 1
     ctx.strokeStyle = tone
