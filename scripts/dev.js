@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createHandler } from '../lib/handler.js'
 import { openStore } from '../lib/store.js'
 
-const root = fileURLToPath(new URL('../public', import.meta.url))
+const root = fileURLToPath(new URL('../docs', import.meta.url))
 const port = Number(process.env.PORT ?? 3000)
 const api = createHandler(openStore())
 const types = {
