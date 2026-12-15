@@ -1,5 +1,7 @@
 import { Chart } from './chart.js'
 import { API } from './config.js'
+import { Marks } from './marks.js'
+import { shrink } from './picture.js'
 import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js'
 
 const $ = id => document.getElementById(id)
@@ -22,6 +24,7 @@ const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', 
 const ui = { stock: 'kah', side: 'buy', tab: 'holdings', person: null, range: 0, style: 'line' }
 let data = null
 let chart = null
+let marks = null
 let timer = null
 let round = 0
 
@@ -49,9 +52,12 @@ async function api(action, body) {
 const current = () => data.stocks.find(stock => stock.id === ui.stock)
 const ticker = stock => stock.id.toUpperCase()
 const mine = () => data.me.id === ui.stock
-const page = () => (location.hash === '#portfolios' ? 'portfolios' : 'market')
+const PAGES = { market: 'Market', portfolios: 'Portfolios', guide: 'Guide' }
+const page = () => (Object.hasOwn(PAGES, location.hash.slice(1)) ? location.hash.slice(1) : 'market')
+const pictures = new Map()
 const tint = (list, id) => TINTS[list.findIndex(item => item.id === id) % TINTS.length]
-const face = player => `<span class="face" style="--face:${tint(data.players, player.id)}" aria-hidden="true">${player.name.slice(0, 2)}</span>`
+const face = player => `<span class="face" style="--face:${tint(data.players, player.id)}" aria-hidden="true">${player.picture && pictures.has(player.id) ? `<img src="${pictures.get(player.id).url}" alt="">` : player.name.slice(0, 2)}</span>`
+const faceOf = id => face(data.players.find(player => player.id === id))
 
 function change(stock) {
   const last = stock.hist.at(-2)?.[1] ?? stock.price
@@ -70,6 +76,14 @@ function segments(el, options, active, choose) {
     const button = e.target.closest('button')
     if (button) choose(options[[...el.children].indexOf(button)][1])
   }
+}
+
+function tell({ who, side, qty, price: at }) {
+  const name = data.players.find(player => player.id === who).name
+  if (side === 'boost') return `${name} boosted it to ${price(at)}`
+  if (side === 'bailout') return `${name} was bailed out with ${amount(qty)}`
+  if (side === 'liquidated') return `${name} was wiped out on ${amount(qty)}`
+  return `${name} ${DONE[side].toLowerCase()} ${amount(qty)} at ${price(at)}`
 }
 
 function spark(stock) {
@@ -111,8 +125,12 @@ function renderHead() {
   $('stockChange').className = 'delta ' + tone(move.diff)
   $('stockChange').textContent = move.diff ? `${percent(move)} from ${price(move.last)}` : ''
   chart.canvas.setAttribute('aria-label', `${ticker(stock)} ${price(stock.price)}`)
+  marks.set(data.trades.filter(trade => trade.stock === stock.id), data.players.filter(player => player.pos[stock.id]).map(player => {
+    const { q, basis } = player.pos[stock.id]
+    return { who: player.id, q, price: basis / Math.abs(q), label: amount(Math.abs(q)) }
+  }))
   chart.set(stock.id, stock.hist, data.now)
-  document.title = page() === 'market' ? `${ticker(stock)} ${price(stock.price)}` : 'Portfolios'
+  document.title = page() === 'market' ? `${ticker(stock)} ${price(stock.price)}` : PAGES[page()]
 }
 
 function renderBar() {
@@ -122,6 +140,13 @@ function renderBar() {
     ? `<button type="button" class="switch" role="switch" aria-label="Market open" aria-checked="${data.open}"></button><span>${label}</span>`
     : `<span class="dot ${data.open ? 'on' : ''}"></span><span>${label}</span>`)
   $('bailout').hidden = !data.book?.broke
+  $('me').hidden = admin
+  if (!admin) {
+    html($('me'), faceOf(data.me.id))
+    html($('myFace'), faceOf(data.me.id))
+    $('myName').textContent = data.me.name
+    $('drop').hidden = !data.players.find(player => player.id === data.me.id).picture
+  }
   html($('summary'), admin ? '' : `<div><dt>${data.me.name}</dt><dd>${cash(data.book.equity)}</dd></div><div><dt>Cash</dt><dd>${cash(Math.max(0, data.book.free))}</dd></div>`)
 }
 
@@ -339,20 +364,41 @@ function renderPage() {
   document.body.dataset.page = now
   $('marketPage').hidden = now !== 'market'
   $('peoplePage').hidden = now !== 'portfolios'
+  $('guidePage').hidden = now !== 'guide'
   for (const link of $('pages').children) {
     if (link.hash === '#' + now) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
   }
   slide($('pages'))
   if (!moved) return
-  enter($(now === 'market' ? 'marketPage' : 'peoplePage'))
+  enter($({ market: 'marketPage', portfolios: 'peoplePage', guide: 'guidePage' }[now]))
+  if (now === 'guide') guess()
   if (now === 'market' && chart.id) chart.intro()
+}
+
+async function loadPictures() {
+  const wanted = data.players.filter(player => player.picture && pictures.get(player.id)?.v !== player.picture)
+  if (!wanted.length) return
+  const found = await Promise.all(wanted.map(async ({ id }) => {
+    try {
+      const { v, data: source } = await api(`face?id=${id}`)
+      const url = URL.createObjectURL(await (await fetch(source)).blob())
+      const old = pictures.get(id)
+      pictures.set(id, { v, url })
+      if (old) setTimeout(() => URL.revokeObjectURL(old.url), 5000)
+      return true
+    } catch {
+      return false
+    }
+  }))
+  if (data && found.some(Boolean)) render()
 }
 
 function apply(next) {
   if (!next.stocks || next.v < data?.v) return
   const before = data
   data = next
+  loadPictures()
   if (!before) return start()
   const target = $('target')
   const old = before.stocks.find(stock => stock.id === ui.stock).price
@@ -381,6 +427,10 @@ function start() {
   $('login').hidden = true
   $('app').hidden = false
   chart ??= new Chart($('chart'))
+  if (!marks) {
+    marks = new Marks($('chart'), chart, { face: faceOf, line: tell })
+    chart.overlay = view => marks.place(view)
+  }
   const ranges = () => segments($('ranges'), RANGES, ui.range, range => { ui.range = range; chart.setRange(range); ranges() })
   const styles = () => segments($('styles'), STYLES, ui.style, style => { ui.style = style; chart.setStyle(style); styles() })
   ranges()
@@ -395,6 +445,7 @@ function signedOut() {
   clearTimeout(timer)
   round++
   data = null
+  $('settings').close()
   keep(null)
   ui.tab = 'holdings'
   ui.person = null
@@ -474,6 +525,45 @@ $('market').addEventListener('click', async e => {
   const button = e.target.closest('.switch')
   if (!button) return
   await send(button, 'market', { open: !data.open })
+})
+
+function guess() {
+  const now = Number($('guess').value)
+  $('guessPrice').textContent = price(now * 100)
+  for (const [id, gain] of [['long', 5 * (now - 10)], ['short', 5 * (10 - now)]]) {
+    const el = $(id + 'Gain')
+    roll(el, signed(gain * 10000))
+    el.classList.toggle('up', gain > 0)
+    el.classList.toggle('down', gain < 0)
+    $(id + 'Bar').style.setProperty('--s', gain / 100)
+    $(id + 'Bar').classList.toggle('down', gain < 0)
+  }
+}
+
+$('guess').addEventListener('input', guess)
+
+$('faces').addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'
+  e.currentTarget.setAttribute('aria-pressed', on)
+  marks.toggle(on)
+})
+
+$('me').addEventListener('click', () => $('settings').showModal())
+$('done').addEventListener('click', () => $('settings').close())
+$('settings').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
+$('pick').addEventListener('click', () => $('file').click())
+$('drop').addEventListener('click', e => send(e.currentTarget, 'picture', { picture: null }))
+$('file').addEventListener('change', async e => {
+  const [file] = e.target.files
+  e.target.value = ''
+  if (!file) return
+  let picture
+  try {
+    picture = await shrink(file)
+  } catch {
+    return say('That picture does not work', true)
+  }
+  await send($('pick'), 'picture', { picture })
 })
 
 $('logout').addEventListener('click', signedOut)
