@@ -12,7 +12,7 @@
 <body>
 <main id="login" class="login" hidden>
   <form id="loginForm" class="login-card">
-    <img src="mark.svg" alt="" width="56" height="56">
+    <svg class="mark" viewBox="0 0 32 32" width="56" height="56" aria-hidden="true"><rect width="32" height="32" rx="8"/><path pathLength="1" d="M5 20c3.5 0 4-6 7.5-6 2 0 2.800 1.600 3.600 3.200L19 11l1.800 8.500C21.700 17 22.700 14 27 14"/></svg>
     <h1>Shattered Seas</h1>
     <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
@@ -49,7 +49,7 @@
           <div class="segments" id="styles" role="group" aria-label="Chart style"></div>
         </div>
       </div>
-      <div class="chart" id="chart"><canvas role="img"></canvas></div>
+      <div class="chart" id="chart"><canvas role="img"></canvas><span class="beat" id="beat"></span></div>
     </section>
     <section class="panel list-panel" aria-label="Stocks"><div id="list" class="list"></div></section>
     <section class="panel ticket-panel" id="ticket" aria-label="Order"></section>
@@ -59,6 +59,8 @@
     <section class="people" id="people" aria-label="Portfolios"></section>
     <section class="person" aria-label="Portfolio">
       <div id="person"></div>
+      <dl class="stats" id="stats"></dl>
+      <div class="split" id="split" aria-hidden="true"></div>
       <form id="money" class="money" hidden>
         <label for="amount">Money</label>
         <input id="amount" inputmode="decimal" autocomplete="off">
