@@ -25,36 +25,52 @@
 <div id="app" class="app" hidden>
   <header class="bar">
     <div class="brand"><img src="mark.svg" alt="" width="28" height="28"><span>Shattered Seas</span></div>
+    <nav class="segments pages" id="pages" aria-label="Pages">
+      <a href="#market">Market</a>
+      <a href="#portfolios">Portfolios</a>
+    </nav>
     <div class="market" id="market"></div>
     <div class="account">
+      <button class="bailout" id="bailout" type="button" hidden>Bailout</button>
       <dl id="summary"></dl>
-      <span class="who" id="who"></span>
       <button class="quiet" id="logout" type="button">Sign out</button>
     </div>
   </header>
 
-  <section class="panel chart-panel" aria-label="Chart">
-    <div class="chart-head">
-      <div>
-        <h2 id="stockName"></h2>
-        <div class="quote"><span id="stockPrice"></span><span id="stockChange" class="delta"></span></div>
+  <main class="page market-page" id="marketPage">
+    <section class="panel chart-panel" aria-label="Chart">
+      <div class="chart-head">
+        <div>
+          <h2 id="stockName"></h2>
+          <div class="quote"><span id="stockPrice"></span><span id="stockChange" class="delta"></span></div>
+        </div>
+        <div class="chart-tools">
+          <div class="segments" id="ranges" role="group" aria-label="Range"></div>
+          <div class="segments" id="styles" role="group" aria-label="Chart style"></div>
+        </div>
       </div>
-      <div class="chart-tools">
-        <div class="segments" id="ranges" role="group" aria-label="Range"></div>
-        <div class="segments" id="styles" role="group" aria-label="Chart style"></div>
-      </div>
-    </div>
-    <div class="chart" id="chart"><canvas role="img"></canvas></div>
-  </section>
+      <div class="chart" id="chart"><canvas role="img"></canvas></div>
+    </section>
+    <section class="panel list-panel" aria-label="Stocks"><div id="list" class="list"></div></section>
+    <section class="panel ticket-panel" id="ticket" aria-label="Order"></section>
+  </main>
 
-  <section class="panel list-panel" aria-label="Stocks"><div id="list" class="list"></div></section>
-  <section class="panel ticket-panel" id="ticket"></section>
-
-  <section class="panel book-panel">
-    <div class="book-head"><div class="segments" id="tabs" role="group" aria-label="Account"></div></div>
-    <div class="book" id="book" tabindex="0" role="region" aria-label="Account table"></div>
-  </section>
+  <main class="page people-page" id="peoplePage" hidden>
+    <section class="people" id="people" aria-label="Portfolios"></section>
+    <section class="person" aria-label="Portfolio">
+      <div id="person"></div>
+      <form id="money" class="money" hidden>
+        <label for="amount">Money</label>
+        <input id="amount" inputmode="decimal" autocomplete="off">
+        <button type="submit" value="1">Add</button>
+        <button type="submit" value="-1">Remove</button>
+      </form>
+      <div class="segments" id="tabs" role="group" aria-label="Portfolio details"></div>
+      <div class="book" id="book" tabindex="0" role="region" aria-label="Portfolio table"></div>
+    </section>
+  </main>
 </div>
+<p class="toast" id="status" role="status"></p>
 <script type="module" src="app.js"></script>
 </body>
 </html>
