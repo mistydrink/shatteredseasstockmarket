@@ -1,0 +1,12 @@
+{
+  "name": "shattered-seas-stock-market",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "test": "node --test test/*.test.js",
+    "logins": "node scripts/logins.js"
+  }
+}
