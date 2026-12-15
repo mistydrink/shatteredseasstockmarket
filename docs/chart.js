@@ -325,6 +325,7 @@ export class Chart {
     this.level = Y
     this.beat.style.transform = `translate(${tip}px, ${y}px)`
     this.beat.style.color = tone
+    this.overlay?.({ X, Y, from: a, to: b, right, foot, ready: this.shownPart === 1 })
     this.beat.classList.toggle('on', this.shownPart === 1 && now <= b && tip >= 0)
     ctx.setLineDash([2, 4])
     ctx.lineWidth = 1
