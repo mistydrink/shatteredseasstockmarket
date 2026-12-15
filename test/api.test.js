@@ -15,7 +15,7 @@ const boot = async t => {
   t.after(() => server.close())
   const call = (action, body, id) => {
     const headers = { 'content-type': 'application/json' }
-    if (id) headers.cookie = `seas=${id}`
+    if (id) headers.authorization = `Bearer ${id}`
     return fetch(`http://localhost:${server.address().port}/api/${action}`, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers })
   }
   await call('state')
@@ -30,13 +30,28 @@ test('signed out and forged sessions are refused', async t => {
   assert.equal((await call('login', { username: 'kah', password: 'wrong' })).status, 401)
 })
 
-test('players cannot use admin controls or see other players', async t => {
+test('players cannot use admin controls', async t => {
   const { call, as } = await boot(t)
-  for (const [action, body] of [['price', { stock: 'kah', price: 1 }], ['market', { open: false }], ['balance', { player: 'kah', cash: 1 }]]) {
+  for (const [action, body] of [['price', { stock: 'kah', price: 1 }], ['market', { open: false }], ['money', { player: 'kah', amount: 100 }]]) {
     assert.equal((await call(action, body, as('kah'))).status, 403)
   }
-  const text = await (await call('state', null, as('kah'))).text()
-  assert.ok(!text.includes('players') && !text.includes('secret'))
+})
+
+test('holdings are public but trade logs and the secret are not', async t => {
+  const { call, as } = await boot(t)
+  await call('trade', { side: 'buy', stock: 'bag', qty: 200, price: 1000 }, as('kah'))
+  const text = await (await call('state', null, as('jaco'))).text()
+  const kah = JSON.parse(text).players.find(player => player.id === 'kah')
+  assert.equal(kah.pos.bag.q, 200)
+  assert.equal(kah.log, undefined)
+  assert.ok(!text.includes('secret'))
+})
+
+test('the admin can add and remove money', async t => {
+  const { call, as } = await boot(t)
+  assert.equal((await call('money', { player: 'kah', amount: 500000 }, as('admin'))).status, 200)
+  const state = await (await call('money', { player: 'kah', amount: -200000 }, as('admin'))).json()
+  assert.equal(state.players.find(player => player.id === 'kah').cash, 1300000)
 })
 
 test('admin price changes reach players', async t => {
