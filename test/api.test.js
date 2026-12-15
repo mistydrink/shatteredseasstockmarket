@@ -50,8 +50,8 @@ test('admin price changes reach players', async t => {
 test('simultaneous trades all land', async t => {
   const { call, as } = await boot(t)
   const players = ['gold', 'kah', 'kyl', 'bag', 'tonk', 'tally']
-  const results = await Promise.all(players.map(id => call('trade', { side: 'buy', stock: 'jaco', qty: 100, price: 1000 }, as(id))))
+  const results = await Promise.all(players.map(id => call('trade', { side: 'buy', stock: 'bag', qty: 100, price: 1000 }, as(id))))
   assert.deepEqual(results.map(res => res.status), players.map(() => 200))
   const state = await (await call('state', null, as('admin'))).json()
-  for (const id of players) assert.equal(state.players.find(player => player.id === id).pos.jaco.q, 100)
+  for (const id of players) assert.equal(state.players.find(player => player.id === id).pos.bag.q, 100)
 })
