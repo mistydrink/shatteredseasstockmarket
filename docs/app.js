@@ -290,7 +290,7 @@ function renderBook() {
 }
 
 function apply(next) {
-  if (!next.stocks) return
+  if (!next.stocks || next.v < data?.v) return
   const before = data
   data = next
   if (!before) return start()
