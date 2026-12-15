@@ -103,13 +103,18 @@ dd { font-weight: 600; font-size: .9375rem; }
 .chart { flex: 1; min-height: 0; position: relative; }
 .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: pan-y; }
 
-.segments { display: inline-flex; padding: 2px; border-radius: 10px; background: var(--raised); }
+.segments { position: relative; isolation: isolate; display: inline-flex; padding: 2px; border-radius: 10px; background: var(--raised); }
 .segments button, .segments a {
   display: grid; place-items: center; min-width: 40px; height: 32px; padding: 0 12px; border-radius: 8px;
   font-size: .8125rem; font-weight: 550; color: var(--soft); text-decoration: none; transition: background .2s, color .2s;
 }
 .segments button:hover:not(:disabled), .segments a:hover { color: var(--text); }
-.segments button[aria-pressed=true], .segments a[aria-current] { background: var(--lifted); color: var(--text); }
+.segments button[aria-pressed=true], .segments a[aria-current] { color: var(--text); }
+.segments::before {
+  content: ""; position: absolute; z-index: -1; top: 2px; bottom: 2px; left: 0; width: var(--w, 0); border-radius: 8px;
+  background: var(--lifted); transform: translateX(var(--x, 0));
+}
+.segments.slides::before { transition: transform .42s var(--ease), width .42s var(--ease), background .35s; }
 .pages a { padding: 0 16px; }
 
 .list { padding: 6px; }
@@ -147,7 +152,7 @@ dd { font-weight: 600; font-size: .9375rem; }
   padding: 11px 18px; border-radius: 22px; background: #f5f5f7; color: #111; font-size: .875rem; font-weight: 550; line-height: 1.4;
   transform: translate(-50%, 20px); opacity: 0; visibility: hidden; transition: transform .35s var(--ease), opacity .2s, visibility .2s;
 }
-.toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+.toast.show { transition: transform .55s cubic-bezier(.34, 1.56, .64, 1), opacity .2s, visibility 0s; transform: translate(-50%, 0); opacity: 1; visibility: visible; }
 .toast.bad { background: var(--down-fill); color: #fff; }
 .bailout { height: 36px; padding: 0 16px; border-radius: 18px; background: #ffd60a; color: #1d1800; font-size: .8125rem; font-weight: 650; }
 .primary.boost { background: #ffd60a; color: #1d1800; }
@@ -186,8 +191,9 @@ td button:hover { color: var(--blue); }
 .person-head p { font-size: 3.25rem; line-height: 1.1; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .stats { display: flex; gap: 40px; margin: 26px 0 18px; }
 .stats dd { font-size: 1.1875rem; }
-.split { display: flex; gap: 3px; height: 18px; border-radius: 9px; overflow: hidden; margin-bottom: 26px; background: var(--hover); }
-.split i { min-width: 0; background: var(--tint); }
+.split { display: flex; height: 18px; border-radius: 9px; overflow: hidden; margin-bottom: 26px; background: var(--hover); }
+.split i { min-width: 0; background: var(--tint); transition: flex-grow .7s var(--ease); }
+.split i { box-shadow: inset 2px 0 var(--ground); }
 .split i.short { background: repeating-linear-gradient(135deg, var(--tint) 0 4px, transparent 4px 8px); }
 .pip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--tint); margin-right: 10px; }
 .money { display: flex; align-items: center; gap: 8px; margin-bottom: 22px; }
@@ -195,6 +201,66 @@ td button:hover { color: var(--blue); }
 .money input { width: 140px; height: 44px; }
 .money button { height: 44px; padding: 0 18px; border-radius: 12px; background: var(--raised); font-size: .875rem; font-weight: 550; }
 .money button:hover:not(:disabled) { background: var(--lifted); }
+
+.rolls { display: inline-flex; }
+.rolls .digit { height: 1.15em; overflow: hidden; }
+.rolls .digit span { display: block; transform: translateY(calc(var(--n) * -10%)); transition: transform .75s var(--ease); }
+.rolls .digit i { display: block; height: 1.15em; line-height: 1.15; font-style: normal; }
+.person-head .rolls { display: flex; }
+
+.mark rect { fill: var(--blue); }
+.mark path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: trace 1.1s .25s cubic-bezier(.6, 0, .2, 1) backwards; }
+@keyframes trace { from { stroke-dashoffset: 1; opacity: 0; } 5% { opacity: 1; } }
+.login-card > * { animation: rise .7s var(--ease) backwards; }
+.login-card > :nth-child(2) { animation-delay: .08s; }
+.login-card > :nth-child(3) { animation-delay: .14s; }
+.login-card > :nth-child(4) { animation-delay: .2s; }
+.login-card > :nth-child(n+5) { animation-delay: .26s; }
+@keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+
+.enter .chart-panel { animation: settle .6s var(--ease) backwards; }
+.enter .list-panel { animation: settle .6s .06s var(--ease) backwards; }
+.enter .ticket-panel { animation: settle .6s .12s var(--ease) backwards; }
+@keyframes settle { from { opacity: 0; transform: translateY(16px) scale(.985); } }
+.enter .row { animation: rise .5s calc(var(--i) * 32ms + .1s) var(--ease) backwards; }
+.enter .row path { stroke-dasharray: 1; animation: draw .9s calc(var(--i) * 32ms + .25s) var(--ease) backwards; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+.enter .card { animation: slidein .6s calc(var(--i) * 45ms) var(--ease) backwards; }
+@keyframes slidein { from { opacity: 0; transform: translateX(-36px); } }
+.enter .person { animation: rise .65s .12s var(--ease) backwards; }
+.enter .card .face, .swap .face { animation: bounce .6s calc(var(--i, 0) * 45ms + .1s) cubic-bezier(.34, 1.56, .64, 1) backwards; }
+@keyframes bounce { from { transform: scale(.4); } }
+.card:active .face { transform: scale(.9); }
+.card .face { transition: transform .3s var(--ease); }
+
+.flash-up { animation: glowup 1.1s; }
+.flash-down { animation: glowdown 1.1s; }
+@keyframes glowup { 0% { background-color: rgb(48 209 88 / .28); } }
+@keyframes glowdown { 0% { background-color: rgb(255 95 87 / .28); } }
+
+.beat { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; pointer-events: none; opacity: 0; color: var(--up); }
+.beat.on { opacity: 1; }
+.beat::before, .beat::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentColor; }
+.beat::before { animation: beat 2.2s ease-out infinite; }
+@keyframes beat { 0% { transform: scale(.6); opacity: .55; } 70%, 100% { transform: scale(3.2); opacity: 0; } }
+.beat::after { opacity: 0; }
+.beat.hit::after { animation: hit .9s ease-out; }
+@keyframes hit { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(11); opacity: 0; } }
+.chart { overflow: hidden; }
+.chart::after { content: ""; position: absolute; inset: 0 62px 28px 0; pointer-events: none; opacity: 0; }
+.chart[data-wave=up]::after { background: linear-gradient(to top, transparent, rgb(48 209 88 / .22) 45%, transparent); animation: waveup 1s var(--ease); }
+.chart[data-wave=down]::after { background: linear-gradient(to bottom, transparent, rgb(255 95 87 / .22) 45%, transparent); animation: wavedown 1s var(--ease); }
+@keyframes waveup { 0% { transform: translateY(100%); opacity: 1; } 100% { transform: translateY(-100%); opacity: 1; } }
+@keyframes wavedown { 0% { transform: translateY(-100%); opacity: 1; } 100% { transform: translateY(100%); opacity: 1; } }
+
+.bailout { position: relative; overflow: hidden; }
+.bailout:not([hidden]) { animation: bounce .6s cubic-bezier(.34, 1.56, .64, 1); }
+.bailout::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .75) 50%, transparent 65%); transform: translateX(-100%); animation: shine 2.8s 1s infinite; }
+@keyframes shine { 0% { transform: translateX(-100%); } 40%, 100% { transform: translateX(100%); } }
+
+.piece { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; }
+.coin { width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: #ffd60a; box-shadow: inset 0 0 0 3px #e0a800; }
+.share { width: 30px; height: 20px; border-radius: 4px; background: #f5f5f7; box-shadow: inset 0 0 0 2px #ffd60a, inset 0 0 0 4px #f5f5f7, inset 0 0 0 5px #d8c36a; }
 
 @media (max-width: 1180px) and (min-width: 861px) {
   .market-page { grid-template-columns: minmax(0, 1fr) 312px; }
