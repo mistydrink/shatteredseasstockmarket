@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { create, setCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
+import { create, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
 
 const fresh = () => create(['a', 'b'], 0, 'x')
 const order = (state, side, qty, stock = 'tonk', user = 'a') =>
@@ -81,12 +81,16 @@ test('a closed market refuses trades but still takes prices', () => {
   assert.throws(() => order(s, 'buy', 1), /at zero/)
 })
 
-test('setting a balance sets spendable cash', () => {
+test('money can be added and removed but not below zero', () => {
   const s = fresh()
   order(s, 'short', 5)
-  setCash(s, 'a', 2500000)
-  assert.equal(totals(s, s.users.a).free, 2500000)
-  assert.throws(() => setCash(s, 'a', -1), /valid balance/)
+  moveCash(s, 'a', 250000)
+  assert.equal(totals(s, s.users.a).free, 750000)
+  moveCash(s, 'a', -750000)
+  assert.equal(totals(s, s.users.a).free, 0)
+  assert.throws(() => moveCash(s, 'a', -100), /Only ₪0.00/)
+  assert.throws(() => moveCash(s, 'a', 0), /valid amount/)
+  assert.throws(() => moveCash(s, 'nobody', 100), /Unknown player/)
 })
 
 test('Kahivi and Jaco keep their prices and history', () => {
