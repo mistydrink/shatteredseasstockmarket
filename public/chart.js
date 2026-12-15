@@ -1,6 +1,6 @@
 const MIN_SPAN = 60000
-const MAX_SPAN = 365 * 864e5
-const STEPS = [1e3, 5e3, 15e3, 3e4, 6e4, 3e5, 9e5, 18e5, 36e5, 108e5, 216e5, 432e5, 864e5, 1728e5, 6048e5, 2592e6]
+const MAX_SPAN = 3650 * 864e5
+const STEPS = [1e3, 5e3, 15e3, 3e4, 6e4, 3e5, 9e5, 18e5, 36e5, 108e5, 216e5, 432e5, 864e5, 1728e5, 6048e5, 2592e6, 7776e6, 15552e6, 31536e6]
 const AXIS = 62
 const FOOT = 28
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -15,6 +15,7 @@ function priceStep(span, count) {
 
 function label(t, step) {
   const d = new Date(t)
+  if (step >= 2592e6) return d.toLocaleDateString([], { month: 'short', year: 'numeric' })
   if (step >= 864e5) return d.toLocaleDateString([], { month: 'short', day: 'numeric' })
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...(step < 6e4 && { second: '2-digit' }) })
 }
