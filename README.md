@@ -14,4 +14,4 @@ npm run logins
 
 GitHub Pages serves `docs`: Settings, Pages, deploy from `main` and `/docs`.
 
-Logins and trades need the API in `api`, which runs on Vercel with an Upstash Redis database connected so `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set. Put its address in `BACKEND` in `docs/config.js`.
+Logins and trades need the API in `api`, which runs on Vercel with a Redis database connected. It reads `REDIS_URL`, or `KV_REST_API_URL` and `KV_REST_API_TOKEN` from Upstash. Put its address in `BACKEND` in `docs/config.js`.
