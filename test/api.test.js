@@ -37,13 +37,16 @@ test('players cannot use admin controls', async t => {
   }
 })
 
-test('holdings are public but trade logs and the secret are not', async t => {
+test('holdings and trades are public but profits and the secret are not', async t => {
   const { call, as } = await boot(t)
   await call('trade', { side: 'buy', stock: 'bag', qty: 200, price: 1000 }, as('kah'))
   const text = await (await call('state', null, as('jaco'))).text()
   const kah = JSON.parse(text).players.find(player => player.id === 'kah')
   assert.equal(kah.pos.bag.q, 200)
   assert.equal(kah.log, undefined)
+  const [entry] = JSON.parse(text).trades
+  assert.deepEqual(Object.keys(entry), ['t', 'who', 'side', 'stock', 'qty', 'price'])
+  assert.equal(entry.who, 'kah')
   assert.ok(!text.includes('secret'))
 })
 
@@ -77,4 +80,20 @@ test('Bushgod is a stock without an account', async t => {
   const state = await (await call('state', null, as('admin'))).json()
   assert.ok(state.stocks.some(stock => stock.id === 'bushgod'))
   assert.ok(!state.players.some(player => player.id === 'bushgod'))
+})
+
+test('players can change their own picture', async t => {
+  const { call, as } = await boot(t)
+  const picture = 'data:image/jpeg;base64,' + 'A'.repeat(8000)
+  assert.equal((await call('picture', { picture }, as('kah'))).status, 200)
+  const text = await (await call('state', null, as('jaco'))).text()
+  const { picture: v } = JSON.parse(text).players.find(player => player.id === 'kah')
+  assert.ok(v && !text.includes('base64'))
+  assert.deepEqual(await (await call('face?id=kah', null, as('jaco'))).json(), { v, data: picture })
+  assert.equal((await call('face?id=kah')).status, 401)
+  for (const bad of ['data:image/svg+xml;base64,AAAA', 'data:image/png;base64,"><b>', picture + 'A'.repeat(9000), 5]) {
+    assert.equal((await call('picture', { picture: bad }, as('kah'))).status, 400)
+  }
+  await call('picture', { picture: null }, as('kah'))
+  assert.equal((await call('face?id=kah', null, as('jaco'))).status, 404)
 })
