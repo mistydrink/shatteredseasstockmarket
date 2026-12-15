@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { create, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
+import { bailout, boost, create, left, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
 
 const fresh = () => create(['a', 'b'], 0, 'x')
 const order = (state, side, qty, stock = 'tonk', user = 'a') =>
@@ -100,4 +100,53 @@ test('Kahivi and Jaco keep their prices and history', () => {
   assert.equal(tonk.price, 1000)
   assert.equal(Math.max(...kah.hist.map(point => point[1])), 9000)
   assert.equal(Math.max(...jaco.hist.map(point => point[1])), 2000)
+})
+
+const people = () => create(['kah', 'jaco'], 0, 'x')
+
+test('trades never move a price', () => {
+  const s = fresh()
+  order(s, 'buy', 5)
+  order(s, 'sell', 5)
+  order(s, 'short', 5)
+  order(s, 'cover', 5)
+  assert.equal(s.stocks.tonk.hist.length, 1)
+})
+
+test('100 put into your own stock raises it by 10', () => {
+  const s = people()
+  boost(s, 'jaco', { amount: 1000000, price: 500 }, 1)
+  assert.equal(s.stocks.jaco.price, 1500)
+  assert.equal(s.users.jaco.cash, 0)
+  assert.equal(s.stocks.kah.price, 7600)
+})
+
+test('bad boosts are refused', () => {
+  const s = people()
+  assert.throws(() => boost(s, 'jaco', { amount: 1001000, price: 500 }, 1), /Not enough cash/)
+  assert.throws(() => boost(s, 'jaco', { amount: 1100, price: 500 }, 1), /steps/)
+  assert.throws(() => boost(s, 'jaco', { amount: -1000, price: 500 }, 1), /valid amount/)
+  assert.throws(() => boost(s, 'jaco', { amount: 1000, price: 400 }, 1), /Price moved/)
+  assert.throws(() => boost(fresh(), 'a', { amount: 1000, price: 500 }, 1), /no stock/)
+})
+
+test('Misty bails out broke players from 7000 shares', () => {
+  const s = people()
+  assert.equal(left(s, 'misty'), 700000)
+  assert.throws(() => bailout(s, 'kah', 1), /not broke/)
+  moveCash(s, 'kah', -950000)
+  bailout(s, 'kah', 1)
+  assert.equal(s.users.kah.pos.misty.q, 450)
+  assert.equal(totals(s, s.users.kah).equity, 500000)
+  assert.equal(left(s, 'misty'), 699550)
+  assert.throws(() => bailout(s, 'kah', 1), /not broke/)
+})
+
+test('Misty shares run out', () => {
+  const s = people()
+  moveCash(s, 'kah', 1000000000)
+  order(s, 'buy', 7000, 'misty', 'kah')
+  assert.throws(() => order(s, 'buy', 1, 'misty', 'jaco'), /shares left/)
+  moveCash(s, 'jaco', -1000000)
+  assert.throws(() => bailout(s, 'jaco', 1), /No shares left/)
 })
