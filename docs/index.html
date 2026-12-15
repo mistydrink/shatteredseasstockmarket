@@ -28,11 +28,13 @@
     <nav class="segments pages" id="pages" aria-label="Pages">
       <a href="#market">Market</a>
       <a href="#portfolios">Portfolios</a>
+      <a href="#guide">Guide</a>
     </nav>
     <div class="market" id="market"></div>
     <div class="account">
       <button class="bailout" id="bailout" type="button" hidden>Bailout</button>
       <dl id="summary"></dl>
+      <button class="me" id="me" type="button" aria-label="Settings"></button>
       <button class="quiet" id="logout" type="button">Sign out</button>
     </div>
   </header>
@@ -47,6 +49,7 @@
         <div class="chart-tools">
           <div class="segments" id="ranges" role="group" aria-label="Range"></div>
           <div class="segments" id="styles" role="group" aria-label="Chart style"></div>
+          <button class="toggle" id="faces" type="button" aria-pressed="true">Trades</button>
         </div>
       </div>
       <div class="chart" id="chart"><canvas role="img"></canvas><span class="beat" id="beat"></span></div>
@@ -71,7 +74,58 @@
       <div class="book" id="book" tabindex="0" role="region" aria-label="Portfolio table"></div>
     </section>
   </main>
+
+  <main class="page guide-page" id="guidePage" hidden>
+    <article class="guide">
+      <h1>How the market works</h1>
+      <p>Every stock belongs to someone in the RP. Their price climbs when they matter more in the story and falls when they take losses. Buying and selling never moves a price.</p>
+
+      <h2>Buying and shorting</h2>
+      <p>Buying is a bet that a price will go up. Shorting is a bet that it will go down.</p>
+      <div class="demo">
+        <label for="guess">A stock was ₪10.00. Now it is <b id="guessPrice"></b></label>
+        <input id="guess" type="range" min="0" max="30" step="0.5" value="6">
+        <div class="bets">
+          <div><h3>You bought 5</h3><p class="rolls" id="longGain"></p><div class="meter"><i id="longBar"></i></div></div>
+          <div><h3>You shorted 5</h3><p class="rolls" id="shortGain"></p><div class="meter"><i id="shortBar"></i></div></div>
+        </div>
+      </div>
+
+      <h2>What a short really is</h2>
+      <ol>
+        <li>You borrow shares and sell them at today's price.</li>
+        <li>You wait for the price to move.</li>
+        <li>You cover, which means buying the shares back to return them.</li>
+      </ol>
+      <p>If they got cheaper, you keep the difference. If they got more expensive, you pay it.</p>
+      <p>A short locks up cash equal to its size until you cover. Be careful, because a price can keep climbing and your loss climbs with it. If your portfolio hits zero, all your positions are closed.</p>
+
+      <h2>Orders</h2>
+      <dl class="terms">
+        <div><dt>Buy</dt><dd>Get shares with your cash.</dd></div>
+        <div><dt>Sell</dt><dd>Turn shares you own back into cash.</dd></div>
+        <div><dt>Short</dt><dd>Bet that a price will drop.</dd></div>
+        <div><dt>Cover</dt><dd>Close your short.</dd></div>
+        <div><dt>Boost</dt><dd>Spend cash to raise your own stock. Every ₪10 raises it by ₪1, and that cash is gone.</dd></div>
+        <div><dt>Bailout</dt><dd>If your portfolio drops under ₪10, Misty Conglomerate gives you shares to bring you back to ₪50.</dd></div>
+      </dl>
+
+      <h2>Reading the chart</h2>
+      <p>Faces show who traded and when. Green is a buy or a cover, red is a sell or a short, and gold is a boost. A number means several trades happened close together, so click it to zoom in.</p>
+      <p>Faces on the left edge are people holding the stock right now. Each one sits at the average price they got in at.</p>
+    </article>
+  </main>
 </div>
+
+<dialog id="settings" class="settings" aria-label="Settings">
+  <h2>Settings</h2>
+  <div id="myFace"></div>
+  <p id="myName"></p>
+  <input id="file" type="file" accept="image/*" hidden>
+  <button class="primary" id="pick" type="button">Change picture</button>
+  <button class="plain" id="drop" type="button">Remove picture</button>
+  <button class="plain" id="done" type="button">Done</button>
+</dialog>
 <p class="toast" id="status" role="status"></p>
 <script type="module" src="app.js"></script>
 </body>
