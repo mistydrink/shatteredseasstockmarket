@@ -1,8 +1,8 @@
-import { Chart } from './chart.js?v=a99df911'
-import { API } from './config.js?v=a99df911'
-import { Marks } from './marks.js?v=a99df911'
-import { shrink } from './picture.js?v=a99df911'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=a99df911'
+import { Chart } from './chart.js?v=5bc07111'
+import { API } from './config.js?v=5bc07111'
+import { Marks } from './marks.js?v=5bc07111'
+import { shrink } from './picture.js?v=5bc07111'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=5bc07111'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -402,7 +402,7 @@ function apply(next) {
   if (!before) return start()
   const target = $('target')
   const old = before.stocks.find(stock => stock.id === ui.stock).price
-  if (target && parse(target.value) === old) target.value = (current().price / 100).toFixed(2)
+  if (target && target !== document.activeElement && parse(target.value) === old) target.value = (current().price / 100).toFixed(2)
   render(before)
 }
 
