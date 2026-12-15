@@ -1,8 +1,8 @@
-import { Chart } from './chart.js'
-import { API } from './config.js'
-import { Marks } from './marks.js'
-import { shrink } from './picture.js'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js'
+import { Chart } from './chart.js?v=a99df911'
+import { API } from './config.js?v=a99df911'
+import { Marks } from './marks.js?v=a99df911'
+import { shrink } from './picture.js?v=a99df911'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=a99df911'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
