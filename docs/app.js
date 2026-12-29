@@ -1,8 +1,8 @@
-import { Chart } from './chart.js?v=5bc07111'
-import { API } from './config.js?v=5bc07111'
-import { Marks } from './marks.js?v=5bc07111'
-import { shrink } from './picture.js?v=5bc07111'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=5bc07111'
+import { Chart } from './chart.js?v=0ff2095b'
+import { API } from './config.js?v=0ff2095b'
+import { Marks } from './marks.js?v=0ff2095b'
+import { shrink } from './picture.js?v=0ff2095b'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=0ff2095b'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -50,6 +50,7 @@ async function api(action, body) {
 }
 
 const current = () => data.stocks.find(stock => stock.id === ui.stock)
+const esc = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
 const ticker = stock => stock.id.toUpperCase()
 const mine = () => data.me.id === ui.stock
 const PAGES = { market: 'Market', portfolios: 'Portfolios', guide: 'Guide' }
@@ -105,7 +106,7 @@ function renderList(before) {
   data.stocks.forEach((stock, i) => {
     const row = list.children[i]
     const move = change(stock)
-    html(row, `<span><b>${ticker(stock)}</b><small>${stock.name}</small></span>${spark(stock)}<span class="price">${price(stock.price)}<small class="${tone(move.diff)}">${percent(move)}</small></span>`)
+    html(row, `<span><b>${ticker(stock)}</b><small>${esc(stock.name)}</small></span>${spark(stock)}<span class="price">${price(stock.price)}<small class="${tone(move.diff)}">${percent(move)}</small></span>`)
     row.setAttribute('aria-pressed', stock.id === ui.stock)
     const old = before?.stocks[i].price
     if (old !== undefined && old !== stock.price) {
@@ -119,7 +120,7 @@ function renderList(before) {
 function renderHead() {
   const stock = current()
   const move = change(stock)
-  html($('stockName'), `${ticker(stock)}<small>${stock.name}</small>`)
+  html($('stockName'), `${ticker(stock)}<small>${esc(stock.name)}</small>`)
   $('stockPrice').classList.add('rolls')
   roll($('stockPrice'), price(stock.price))
   $('stockChange').className = 'delta ' + tone(move.diff)
@@ -145,6 +146,8 @@ function renderBar() {
     html($('me'), faceOf(data.me.id))
     html($('myFace'), faceOf(data.me.id))
     $('myName').textContent = data.me.name
+    const company = $('companyName')
+    if (company !== document.activeElement) company.value = data.stocks.find(stock => stock.id === data.me.id).name
     $('drop').hidden = !data.players.find(player => player.id === data.me.id).picture
   }
   html($('summary'), admin ? '' : `<div><dt>${data.me.name}</dt><dd>${cash(data.book.equity)}</dd></div><div><dt>Cash</dt><dd>${cash(Math.max(0, data.book.free))}</dd></div>`)
@@ -546,6 +549,12 @@ $('faces').addEventListener('click', e => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'
   e.currentTarget.setAttribute('aria-pressed', on)
   marks.toggle(on)
+})
+
+$('company').addEventListener('submit', async e => {
+  e.preventDefault()
+  const name = $('companyName').value
+  await send(e.target.querySelector('button'), 'company', { name }, `Renamed to ${name.trim()}`)
 })
 
 $('me').addEventListener('click', () => $('settings').showModal())
