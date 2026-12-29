@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bailout, boost, create, left, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
+import { bailout, boost, create, setCompany, left, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
 
 const fresh = () => create(['a', 'b'], 0, 'x')
 const order = (state, side, qty, stock = 'tonk', user = 'a') =>
@@ -149,4 +149,13 @@ test('Misty shares run out', () => {
   assert.throws(() => order(s, 'buy', 1, 'misty', 'jaco'), /shares left/)
   moveCash(s, 'jaco', -1000000)
   assert.throws(() => bailout(s, 'jaco', 1), /No shares left/)
+})
+
+test('players can rename their own company', () => {
+  const s = people()
+  setCompany(s, 'jaco', '  Jaco   Motors & Sons ')
+  assert.equal(s.stocks.jaco.name, 'Jaco Motors & Sons')
+  for (const bad of ['', '<b>x</b>', 'x'.repeat(33), ' - ', 5]) assert.throws(() => setCompany(s, 'jaco', bad), /32 letters/)
+  assert.throws(() => setCompany(s, 'nobody', 'X'), /no stock/)
+  assert.equal(s.stocks.kah.name, undefined)
 })

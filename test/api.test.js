@@ -97,3 +97,11 @@ test('players can change their own picture', async t => {
   await call('picture', { picture: null }, as('kah'))
   assert.equal((await call('face?id=kah', null, as('jaco'))).status, 404)
 })
+
+test('a renamed company shows for everyone', async t => {
+  const { call, as } = await boot(t)
+  assert.equal((await call('company', { name: 'Kahivi Holdings' }, as('kah'))).status, 200)
+  const state = await (await call('state', null, as('jaco'))).json()
+  assert.equal(state.stocks.find(stock => stock.id === 'kah').name, 'Kahivi Holdings')
+  assert.equal((await call('company', { name: 'X' }, as('admin'))).status, 403)
+})
