@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=5bc07111">
+<link rel="stylesheet" href="app.css?v=0ff2095b">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -121,12 +121,16 @@
   <h2>Settings</h2>
   <div id="myFace"></div>
   <p id="myName"></p>
+  <form id="company" class="company">
+    <label for="companyName">Company name</label>
+    <div><input id="companyName" maxlength="32" autocomplete="off"><button type="submit">Save</button></div>
+  </form>
   <input id="file" type="file" accept="image/*" hidden>
   <button class="primary" id="pick" type="button">Change picture</button>
   <button class="plain" id="drop" type="button">Remove picture</button>
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=5bc07111"></script>
+<script type="module" src="app.js?v=0ff2095b"></script>
 </body>
 </html>
