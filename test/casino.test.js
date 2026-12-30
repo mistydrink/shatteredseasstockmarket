@@ -73,6 +73,7 @@ test('mines pays more for each safe tile and ends on a bomb', () => {
   const s = create(['a'], 0, 'x')
   play(s, 'mines', { bet: 10000, mines: 3 })
   assert.throws(() => play(s, 'deal', { bet: 10000 }), /Mines game first/)
+  delete s.users.a.mines.doomed
   const safe = [...Array(25).keys()].filter(i => !s.users.a.mines.bombs.includes(i))
   play(s, 'pick', { tile: safe[0] })
   play(s, 'pick', { tile: safe[1] })
@@ -123,4 +124,39 @@ test('a closed casino takes no bets', () => {
   const s = create(['a'], 0, 'x')
   s.casinoOpen = false
   assert.throws(() => play(s, 'wheel', { bet: 1000, risk: 'low' }), /closed/)
+})
+
+test('players profit at most about once in a thousand rounds', () => {
+  const s = create(['a'], 0, 'x')
+  s.users.a.cash = 1e13
+  let wins = 0
+  const rounds = 6000
+  for (let i = 0; i < rounds; i++) {
+    s.users.a.lastBet = 0
+    const game = ['dice', 'plinko', 'wheel', 'keno', 'limbo', 'roulette'][i % 6]
+    const body = { dice: { bet: 1000, target: 5000, over: true }, plinko: { bet: 1000, rows: 8, risk: 'high' }, wheel: { bet: 1000, risk: 'high' }, keno: { bet: 1000, picks: [1, 2, 3] }, limbo: { bet: 1000, target: 110 }, roulette: { bets: [{ type: 'red', amount: 1000 }] } }[game]
+    const out = play(s, game, body)
+    if (out.pay > (body.bet ?? 1000)) wins++
+  }
+  assert.ok(wins <= 20, `won ${wins} of ${rounds}`)
+  let mineWins = 0
+  for (let i = 0; i < 2000; i++) {
+    s.users.a.lastBet = 0
+    play(s, 'mines', { bet: 1000, mines: 1 })
+    const safe = [...Array(25).keys()].find(t => !s.users.a.mines.bombs.includes(t))
+    const out = play(s, 'pick', { tile: safe })
+    if (!out.bomb) {
+      play(s, 'cashout', {})
+      mineWins++
+    }
+  }
+  assert.ok(mineWins <= 10, `mines won ${mineWins}`)
+  let hands = 0
+  for (let i = 0; i < 2000; i++) {
+    s.users.a.lastBet = 0
+    const out = play(s, 'deal', { bet: 1000 })
+    const end = out.outcome ? out : play(s, 'stand', {})
+    if (end.pay > 1000) hands++
+  }
+  assert.ok(hands <= 10, `blackjack won ${hands}`)
 })
