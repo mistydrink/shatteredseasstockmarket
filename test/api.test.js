@@ -43,7 +43,7 @@ test('holdings and trades are public but profits and the secret are not', async 
   const text = await (await call('state', null, as('jaco'))).text()
   const kah = JSON.parse(text).players.find(player => player.id === 'kah')
   assert.equal(kah.pos.bag.q, 200)
-  assert.equal(kah.log, undefined)
+  assert.equal(kah.log[0].side, 'buy')
   const [entry] = JSON.parse(text).trades
   assert.deepEqual(Object.keys(entry), ['t', 'who', 'side', 'stock', 'qty', 'price'])
   assert.equal(entry.who, 'kah')
@@ -121,7 +121,7 @@ test('chat, orders and markers go through the API', async t => {
   assert.equal(kah.notes.bag.length, 1)
   assert.deepEqual(jaco.notes, {})
   assert.deepEqual(jaco.book.orders, [])
-  assert.ok(jaco.players.every(player => !player.orders))
+  assert.equal(jaco.players.find(player => player.id === 'kah').orders.length, 1)
 })
 
 test('games return a result and the house shows its cash', async t => {
