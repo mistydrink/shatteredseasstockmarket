@@ -1,10 +1,10 @@
-import { Chart } from './chart.js?v=bc4838e7'
-import { API } from './config.js?v=bc4838e7'
-import { Marks } from './marks.js?v=bc4838e7'
-import { Tools } from './tools.js?v=bc4838e7'
-import { Casino } from './casino.js?v=bc4838e7'
-import { shrink } from './picture.js?v=bc4838e7'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=bc4838e7'
+import { Chart } from './chart.js?v=6abbdae3'
+import { API } from './config.js?v=6abbdae3'
+import { Marks } from './marks.js?v=6abbdae3'
+import { Tools } from './tools.js?v=6abbdae3'
+import { Casino } from './casino.js?v=6abbdae3'
+import { shrink } from './picture.js?v=6abbdae3'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=6abbdae3'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -424,7 +424,7 @@ function renderPeople() {
     split.children[i].classList.toggle('none', !part.size)
   })
 
-  $('money').hidden = !admin || person.id === 'house'
+  $('money').hidden = !admin
   const self = person.id === data.me.id
   $('deals').hidden = admin || self || person.id === 'house'
   $('tabs').hidden = !self
@@ -756,7 +756,7 @@ $('money').addEventListener('submit', async e => {
   const value = parse(input.value)
   const button = e.submitter ?? e.target.querySelector('button')
   const adding = button.value === '1'
-  const player = data.players.find(entry => entry.id === ui.person)
+  const player = data.players.find(entry => entry.id === ui.person) ?? HOUSE
   if (!Number.isSafeInteger(value) || value <= 0) return say('Enter a valid amount', true)
   const done = await send(button, 'money', { player: player.id, amount: value * (adding ? 100 : -100) },
     adding ? `Added ${price(value)} to ${player.name}` : `Removed ${price(value)} from ${player.name}`)
