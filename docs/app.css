@@ -924,3 +924,4 @@ td button:hover { color: var(--blue); }
 .profile-row .ring-accent, .profile-row .ring-gold { box-shadow: 0 0 0 4px var(--ground), 0 0 0 8px var(--ring, var(--accent)); }
 .profile-row .ring-gold { --ring: #ffd60a; }
 .profile-row .ring-glow { box-shadow: 0 0 0 4px var(--accent), 0 0 30px 6px var(--accent); }
+.profile-row { position: relative; z-index: 1; }
