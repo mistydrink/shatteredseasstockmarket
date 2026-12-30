@@ -1,10 +1,10 @@
-import { Chart } from './chart.js?v=6ee5ff42'
-import { API } from './config.js?v=6ee5ff42'
-import { Marks } from './marks.js?v=6ee5ff42'
-import { Tools } from './tools.js?v=6ee5ff42'
-import { Casino } from './casino.js?v=6ee5ff42'
-import { photo, shrink } from './picture.js?v=6ee5ff42'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=6ee5ff42'
+import { Chart } from './chart.js?v=1c0e2690'
+import { API } from './config.js?v=1c0e2690'
+import { Marks } from './marks.js?v=1c0e2690'
+import { Tools } from './tools.js?v=1c0e2690'
+import { Casino } from './casino.js?v=1c0e2690'
+import { photo, shrink } from './picture.js?v=1c0e2690'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=1c0e2690'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -838,7 +838,7 @@ function dealFee() {
     const stock = data.stocks.find(item => item.id === $('dealPick').value)
     value = Math.max(amountRaw, (parse($('dealShares').value) || 0) * (stock?.price ?? 0))
   }
-  $('dealFee').textContent = cash(Math.max(10000, Math.ceil(value * 500 / 10000)))
+  $('dealFee').textContent = cash(Math.max(100, Math.ceil(value * 500 / 10000)))
 }
 for (const id of ['dealAmount', 'dealShares', 'dealPick']) $(id).addEventListener('input', dealFee)
 $('dealForm').addEventListener('submit', async e => {
