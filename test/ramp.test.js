@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { create, placeOrder, totals, trade } from '../lib/engine.js'
+import { STEP, STEPS, due, migrate, path, rampPrice, tick } from '../lib/ramp.js'
+import { accept, callIn, collect, lend, repay } from '../lib/loans.js'
+import { answer, useLoans } from '../lib/engine.js'
+import { post } from '../lib/gram.js'
+
+useLoans(accept)
+const fresh = () => create(['a', 'b'], 0, 'x')
+const end = STEP * STEPS
+
+test('a walk starts and ends on the right prices and stays above zero', () => {
+  for (const [from, to] of [[1000, 2800], [7600, 0], [500, 510]]) {
+    const p = path(from, to, 42)
+    assert.equal(p.length, STEPS + 1)
+    assert.equal(p[0], from)
+    assert.equal(p.at(-1), to)
+    assert.ok(p.every(v => Number.isInteger(v) && v >= 0))
+    assert.ok(new Set(p).size > 5)
+  }
+})
+
+test('prices walk step by step and orders fire along the way', () => {
+  const s = fresh()
+  trade(s, 'a', { side: 'buy', stock: 'tonk', qty: 500, price: 1000 }, 1)
+  placeOrder(s, 'a', { side: 'sell', stock: 'tonk', qty: 500, at: 700 }, 1)
+  rampPrice(s, 'tonk', 400, 1000)
+  assert.equal(s.stocks.tonk.price, 1000)
+  assert.ok(due(s, 1000 + STEP * 3))
+  tick(s, 1000 + STEP * 3, collect)
+  const mid = s.stocks.tonk.price
+  tick(s, 1000 + end, collect)
+  assert.equal(s.stocks.tonk.price, 400)
+  assert.equal(s.stocks.tonk.ramp, undefined)
+  assert.ok(s.stocks.tonk.hist.length >= 15)
+  assert.notEqual(mid, 1000)
+  assert.equal(s.users.a.orders.length, 0)
+  assert.ok(s.users.a.log[0].price < 1000 && s.users.a.log[0].price > 400)
+  assert.ok(!due(s, 1000 + end + 5000))
+})
+
+test('old jumps are smoothed and misty gets a history', () => {
+  const t0 = Date.UTC(2026, 11, 15)
+  const s = create(['a', 'b'], t0, 'x')
+  s.stocks.tonk.hist.push([t0 + 100000, 1500], [t0 + 200000, 900])
+  s.stocks.tonk.price = 900
+  migrate(s)
+  const hist = s.stocks.tonk.hist
+  assert.ok(hist.length > 30)
+  assert.equal(hist.at(-1)[1], 900)
+  assert.ok(hist.every((p, i) => !i || p[0] >= hist[i - 1][0]))
+  assert.ok(s.stocks.misty.hist.length > 100)
+  assert.equal(s.stocks.misty.hist.at(-1)[1], s.stocks.misty.price)
+  assert.equal(migrate(s), false)
+})
+
+test('loans move cash, charge interest and can push borrowers into debt', () => {
+  const s = fresh()
+  lend(s, 'a', { to: 'b', amount: 500000, rate: 2000, due: 1000 + 864e5 }, 1000)
+  answer(s, 'b', { id: 1, accept: true }, 2000)
+  assert.equal(s.users.a.cash, 500000)
+  assert.equal(s.users.b.cash, 1500000)
+  assert.equal(s.loans[0].owed, 600000)
+  s.users.b.cash = 100000
+  callIn(s, 'a', { id: 1 }, 3000)
+  assert.equal(s.users.b.cash, -500000)
+  assert.equal(s.users.a.cash, 1100000)
+  assert.equal(s.loans.length, 0)
+  assert.ok(totals(s, s.users.b).free < 0)
+  assert.throws(() => trade(s, 'b', { side: 'buy', stock: 'tonk', qty: 100, price: 1000 }, 4), /Not enough cash/)
+})
+
+test('loans are collected on the due date and can be repaid early', () => {
+  const s = fresh()
+  lend(s, 'a', { to: 'b', amount: 100000, rate: 1000, due: 70000 }, 0)
+  answer(s, 'b', { id: 1, accept: true }, 1)
+  assert.ok(due(s, 70000))
+  tick(s, 70000, collect)
+  assert.equal(s.loans.length, 0)
+  assert.equal(s.users.b.log[0].why, 'due')
+  lend(s, 'a', { to: 'b', amount: 100000, rate: 0, due: 864e5 }, 0)
+  answer(s, 'b', { id: 2, accept: true }, 1)
+  repay(s, 'b', { id: 2 }, 2)
+  assert.equal(s.loans.length, 0)
+  assert.throws(() => lend(s, 'a', { to: 'b', amount: 100, rate: 0, due: 10 }, 0), /due date/)
+  assert.throws(() => callIn(s, 'b', { id: 2 }, 3), /not yours/)
+})
+
+test('big trades, theses and posts show up on shatteredgram', () => {
+  const s = fresh()
+  trade(s, 'a', { side: 'buy', stock: 'tonk', qty: 400, price: 1000 }, 1)
+  trade(s, 'a', { side: 'sell', stock: 'tonk', qty: 100, price: 1000, thesis: 'locking in' }, 2)
+  trade(s, 'b', { side: 'buy', stock: 'tonk', qty: 100, price: 1000 }, 3)
+  assert.deepEqual(s.posts.map(p => p.kind), ['trade', 'thesis'])
+  post(s, 'a', { text: 'gm', image: true }, 10000, m => { throw new Error(m) })
+  assert.throws(() => post(s, 'a', { text: 'again' }, 11000, m => { throw new Error(m) }), /Slow down/)
+  assert.throws(() => post(s, 'b', { text: '' }, 20000, m => { throw new Error(m) }), /Write something/)
+  assert.equal(s.posts.at(-1).image, true)
+})
