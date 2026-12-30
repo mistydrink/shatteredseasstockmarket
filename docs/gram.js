@@ -8,6 +8,10 @@ const PICTURE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" w
 const CLOSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>'
 const BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg>'
 const ACCENTS = ['#0a84ff', '#30d158', '#ffd60a', '#ff9f0a', '#ff375f', '#bf5af2', '#64d2ff', '#8e8e93']
+const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/></svg>'
+const RINGS = [['None', 'none'], ['Color', 'accent'], ['Gold', 'gold'], ['Rainbow', 'rainbow'], ['Glow', 'glow']]
+const STYLES = [['Fade', 'fade'], ['Mesh', 'mesh'], ['Stripes', 'stripes'], ['Waves', 'waves'], ['Solid', 'solid']]
+const FONTS = [['Default', 'default'], ['Serif', 'serif'], ['Mono', 'mono'], ['Rounded', 'rounded'], ['Wide', 'wide']]
 
 const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
@@ -53,7 +57,12 @@ export class Gram {
 
   profileOf(id) {
     const profile = this.data().profiles?.[id] ?? {}
-    return { handle: profile.handle ?? id, bio: profile.bio ?? '', banner: profile.banner ?? null, accent: profile.accent ?? '#0a84ff' }
+    return { handle: profile.handle ?? id, bio: profile.bio ?? '', banner: profile.banner ?? null, accent: profile.accent ?? '#0a84ff', name: profile.name || this.ctx.nameOf(id), pronouns: profile.pronouns ?? '', place: profile.place ?? '', link: profile.link ?? '', ring: profile.ring ?? 'none', style: profile.style ?? 'fade', font: profile.font ?? 'default', pinned: profile.pinned ?? null }
+  }
+
+  face(id) {
+    const profile = this.profileOf(id)
+    return `<span class="ring ring-${profile.ring}" style="--accent:${profile.accent}">${this.ctx.faceOf(id)}</span>`
   }
 
   unread() {
@@ -142,6 +151,20 @@ export class Gram {
       return this.render()
     }
     if (what === 'unpost') return send(el, 'unpost', { id }, 'Deleted')
+    if (what === 'pin') return send(el, 'pin', { id }, 'Pinned to your profile')
+    if (what === 'unpin') return send(el, 'pin', { id: null }, 'Unpinned')
+    if (what === 'choice') {
+      const [field, value] = arg.split('=')
+      for (const option of this.root.querySelectorAll(`[data-g^="choice:${field}="]`)) option.setAttribute('aria-pressed', option === el)
+      this.root.querySelector(`#edit_${field}`).value = value
+      return this.preview()
+    }
+    if (what === 'face') return this.root.querySelector('#faceFile').click()
+    if (what === 'unbanner') {
+      this.view = { ...this.view, dropBanner: true }
+      el.closest('.banner-pick').querySelector('small').textContent = 'Removed'
+      return this.preview()
+    }
     if (what === 'uncomment') {
       const [post, comment] = arg.split('.').map(Number)
       return send(el, 'uncomment', { id: post, comment })
@@ -159,7 +182,7 @@ export class Gram {
     if (what === 'accent') {
       for (const swatch of this.root.querySelectorAll('[data-g^="accent:"]')) swatch.setAttribute('aria-pressed', swatch === el)
       this.root.querySelector('#editAccent').value = arg
-      return
+      return this.preview()
     }
     if (what === 'banner') return this.root.querySelector('#bannerFile').click()
     if (what === 'dmPhoto') return this.root.querySelector('#dmFile').click()
@@ -175,7 +198,18 @@ export class Gram {
       if (await send(form.querySelector('button'), 'comment', { id: Number(form.dataset.comment), text: input.value })) input.value = ''
     }
     if (form.id === 'editProfile') {
-      const body = { handle: form.querySelector('#editHandle').value, bio: form.querySelector('#editBio').value, accent: form.querySelector('#editAccent').value }
+      const value = id => form.querySelector('#' + id).value
+      const body = { handle: value('editHandle'), bio: value('editBio'), accent: value('editAccent'), name: value('editName'), pronouns: value('editPronouns'), place: value('editPlace'), link: value('editLink'), ring: value('edit_ring'), style: value('edit_style'), font: value('edit_font') }
+      if (this.view.dropBanner) body.banner = null
+      const face = form.querySelector('#faceFile').files[0]
+      if (face) {
+        try {
+          const ok = await send(form.querySelector('button[type=submit]'), 'picture', { picture: await this.ctx.shrink(face) })
+          if (!ok) return
+        } catch {
+          return say('That picture does not work', true)
+        }
+      }
       const file = form.querySelector('#bannerFile').files[0]
       const button = form.querySelector('button[type=submit]')
       if (file) {
@@ -186,7 +220,7 @@ export class Gram {
         }
       }
       if (await send(button, 'profile', body, 'Profile saved')) {
-        this.view = { ...this.view, editing: false }
+        this.view = { ...this.view, editing: false, dropBanner: false }
         this.render()
       }
     }
@@ -211,9 +245,9 @@ export class Gram {
   }
 
   who(id, extra = '') {
-    const { faceOf, nameOf, esc } = this.ctx
+    const { esc } = this.ctx
     const profile = this.profileOf(id)
-    return `<button type="button" class="who-link" data-g="who:${id}">${faceOf(id)}<span><b>${esc(nameOf(id))}</b><small>@${esc(profile.handle)}${extra}</small></span></button>`
+    return `<button type="button" class="who-link" data-g="who:${id}">${this.face(id)}<span><b class="font-${profile.font}">${esc(profile.name)}</b><small>@${esc(profile.handle)}${extra}</small></span></button>`
   }
 
   photo(entry) {
@@ -246,8 +280,9 @@ export class Gram {
     const hearts = target.hearts ?? []
     const comments = target.comments ?? []
     const mine = entry.who === me.id || me.role === 'admin'
+    const pinned = this.profileOf(me.id).pinned === entry.id
     const open = this.open.has(target.id)
-    const bar = `<div class="post-bar"><button type="button" class="act ${hearts.includes(me.id) ? 'on' : ''}" data-g="heart:${target.id}" aria-label="Heart">${HEART}<span>${hearts.length || ''}</span></button><button type="button" class="act ${open ? 'on talk' : ''}" data-g="talk:${target.id}" aria-label="Comments">${TALK}<span>${comments.length || ''}</span></button><button type="button" class="act" data-g="repost:${target.id}" aria-label="Repost">${LOOP}<span>${target.reposts || ''}</span></button>${mine ? `<button type="button" class="act end" data-g="unpost:${entry.id}" aria-label="Delete">${BIN}</button>` : ''}</div>`
+    const bar = `<div class="post-bar"><button type="button" class="act ${hearts.includes(me.id) ? 'on' : ''}" data-g="heart:${target.id}" aria-label="Heart">${HEART}<span>${hearts.length || ''}</span></button><button type="button" class="act ${open ? 'on talk' : ''}" data-g="talk:${target.id}" aria-label="Comments">${TALK}<span>${comments.length || ''}</span></button><button type="button" class="act" data-g="repost:${target.id}" aria-label="Repost">${LOOP}<span>${target.reposts || ''}</span></button>${entry.who === me.id ? `<button type="button" class="act end ${pinned ? 'on pinned' : ''}" data-g="${pinned ? 'unpin' : 'pin'}:${entry.id}" aria-label="${pinned ? 'Unpin' : 'Pin to profile'}">${PIN}</button>` : ''}${mine ? `<button type="button" class="act ${entry.who === me.id ? '' : 'end'}" data-g="unpost:${entry.id}" aria-label="Delete">${BIN}</button>` : ''}</div>`
     if (!open) return bar
     const list = comments.map(c => `<div class="comment">${faceOf(c.who)}<div><b data-g="who:${c.who}">${esc(nameOf(c.who))}</b><p>${esc(c.text)}</p><small>${when(c.t)}</small></div>${c.who === me.id || target.who === me.id || me.role === 'admin' ? `<button type="button" class="x" data-g="uncomment:${target.id}.${c.id}" aria-label="Delete comment">${CLOSE}</button>` : ''}</div>`).join('')
     return `${bar}<div class="comments">${list}<form class="comment-form" data-comment="${target.id}"><input maxlength="300" autocomplete="off" aria-label="Comment" data-keep="c${target.id}"><button type="submit" class="pill go">Send</button></form></div>`
@@ -350,21 +385,70 @@ export class Gram {
     const hearts = posts.reduce((sum, entry) => sum + (entry.hearts?.length ?? 0), 0)
     if (!box.querySelector('.profile-head')) box.innerHTML = '<div class="profile-head"></div><div class="feed" id="profileFeed"></div>'
     const head = box.querySelector('.profile-head')
+    const pick = (field, list, current) => `<div class="choices" role="group">${list.map(([label, key]) => `<button type="button" class="choice" data-g="choice:${field}=${key}" aria-pressed="${key === current}">${label}</button>`).join('')}</div><input type="hidden" id="edit_${field}" value="${current}">`
     if (this.view.editing) {
-      if (!head.querySelector('#editProfile')) head.innerHTML = `<form id="editProfile" class="edit-profile">
-        <label for="editHandle">Handle</label><input id="editHandle" maxlength="20" autocomplete="off" value="${esc(profile.handle)}">
-        <label for="editBio">Bio</label><textarea id="editBio" maxlength="160" rows="3">${esc(profile.bio)}</textarea>
-        <label>Color</label><div class="swatches">${ACCENTS.map(color => `<button type="button" class="swatch" style="--c:${color}" data-g="accent:${color}" aria-pressed="${color === profile.accent}" aria-label="${color}"></button>`).join('')}</div><input type="hidden" id="editAccent" value="${profile.accent}">
-        <label>Banner</label><div class="banner-pick"><button type="button" class="plain" data-g="banner">Choose image</button><input type="file" id="bannerFile" accept="image/jpeg,image/png,image/webp" hidden></div>
-        <div class="pair"><button type="button" class="plain" data-g="cancelEdit">Cancel</button><button type="submit" class="primary">Save</button></div>
-      </form>`
+      if (!head.querySelector('#editProfile')) {
+        head.innerHTML = `<div class="banner style-${profile.style}" id="editBanner" style="--accent:${profile.accent}">${profile.banner ? `<img src="${profile.banner}" alt="">` : ''}</div>
+        <div class="profile-row"><span id="editFace">${this.face(id)}</span></div>
+        <form id="editProfile" class="edit-profile">
+          <div class="pair"><div><label for="editName">Display name</label><input id="editName" maxlength="24" autocomplete="off" value="${esc(data.profiles?.[id]?.name ?? '')}"></div><div><label for="editHandle">Handle</label><input id="editHandle" maxlength="20" autocomplete="off" value="${esc(profile.handle)}"></div></div>
+          <label>Picture</label><div class="banner-pick"><button type="button" class="plain" data-g="face">Choose picture</button><input type="file" id="faceFile" accept="image/*" hidden><small></small></div>
+          <label for="editBio">Bio</label><textarea id="editBio" maxlength="160" rows="3">${esc(profile.bio)}</textarea>
+          <div class="pair"><div><label for="editPronouns">Pronouns</label><input id="editPronouns" maxlength="20" autocomplete="off" value="${esc(profile.pronouns)}"></div><div><label for="editPlace">Location</label><input id="editPlace" maxlength="40" autocomplete="off" value="${esc(profile.place)}"></div></div>
+          <label for="editLink">Link</label><input id="editLink" maxlength="200" autocomplete="off" inputmode="url" value="${esc(profile.link)}">
+          <label>Color</label><div class="swatches">${ACCENTS.map(color => `<button type="button" class="swatch" style="--c:${color}" data-g="accent:${color}" aria-pressed="${color === profile.accent}" aria-label="${color}"></button>`).join('')}<label class="swatch custom" style="--c:${profile.accent}"><input type="color" id="editColor" value="${profile.accent}" aria-label="Custom color"></label></div><input type="hidden" id="editAccent" value="${profile.accent}">
+          <label>Picture ring</label>${pick('ring', RINGS, profile.ring)}
+          <label>Banner</label>${pick('style', STYLES, profile.style)}
+          <div class="banner-pick"><button type="button" class="plain" data-g="banner">Upload banner</button>${profile.banner ? '<button type="button" class="plain" data-g="unbanner">Remove banner</button>' : ''}<input type="file" id="bannerFile" accept="image/jpeg,image/png,image/webp" hidden><small></small></div>
+          <label>Name font</label>${pick('font', FONTS, profile.font)}
+          <div class="pair"><button type="button" class="plain" data-g="cancelEdit">Cancel</button><button type="submit" class="primary">Save</button></div>
+        </form>`
+        const form = head.querySelector('#editProfile')
+        form.querySelector('#editColor').addEventListener('input', e => {
+          form.querySelector('#editAccent').value = e.target.value
+          e.target.parentElement.style.setProperty('--c', e.target.value)
+          for (const swatch of form.querySelectorAll('[data-g^="accent:"]')) swatch.setAttribute('aria-pressed', 'false')
+          this.preview()
+        })
+        for (const [input, label] of [['faceFile', 'picture'], ['bannerFile', 'banner']]) {
+          form.querySelector('#' + input).addEventListener('change', e => {
+            const file = e.target.files[0]
+            e.target.parentElement.querySelector('small').textContent = file ? file.name : ''
+            if (!file) return
+            const url = URL.createObjectURL(file)
+            if (label === 'banner') {
+              this.view = { ...this.view, dropBanner: false }
+              head.querySelector('#editBanner').innerHTML = `<img src="${url}" alt="">`
+            } else head.querySelector('#editFace .face').innerHTML = `<img src="${url}" alt="">`
+          })
+        }
+      }
     } else {
-      this.ctx.html(head, `<div class="banner" style="--accent:${profile.accent}">${profile.banner ? `<img src="${profile.banner}" alt="">` : ''}</div>
-        <div class="profile-row">${faceOf(id)}<div class="profile-actions">${self ? '<button type="button" class="plain" data-g="edit">Edit profile</button>' : `<button type="button" class="plain" data-g="message:${id}">Message</button>`}</div></div>
-        <h2>${esc(nameOf(id))}</h2><p class="handle">@${esc(profile.handle)}</p>${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
-        <dl class="profile-stats"><div><dt>Posts</dt><dd>${posts.length}</dd></div><div><dt>Hearts</dt><dd>${hearts}</dd></div>${player ? `<div><dt>Worth</dt><dd>${cash(player.equity)}</dd></div>` : ''}</dl>`)
+      const link = profile.link ? `<a href="${esc(profile.link)}" target="_blank" rel="noopener noreferrer">${esc(profile.link.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''
+      const facts = [profile.pronouns && esc(profile.pronouns), profile.place && esc(profile.place), link].filter(Boolean).map(item => `<span>${item}</span>`).join('')
+      this.ctx.html(head, `<div class="banner style-${profile.style}" style="--accent:${profile.accent}">${profile.banner ? `<img src="${profile.banner}" alt="">` : ''}</div>
+        <div class="profile-row">${this.face(id)}<div class="profile-actions">${self ? '<button type="button" class="plain" data-g="edit">Edit profile</button>' : `<button type="button" class="plain" data-g="message:${id}">Message</button>`}</div></div>
+        <h2 class="font-${profile.font}">${esc(profile.name)}</h2><p class="handle">@${esc(profile.handle)}</p>${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}${facts ? `<p class="facts">${facts}</p>` : ''}
+        <dl class="profile-stats" style="--accent:${profile.accent}"><div><dt>Posts</dt><dd>${posts.length}</dd></div><div><dt>Hearts</dt><dd>${hearts}</dd></div>${player ? `<div><dt>Worth</dt><dd>${cash(player.equity)}</dd></div>` : ''}</dl>`)
     }
-    this.list(box.querySelector('#profileFeed'), [...posts].reverse())
+    box.style.setProperty('--accent', profile.accent)
+    const top = posts.find(entry => entry.id === profile.pinned)
+    this.list(box.querySelector('#profileFeed'), top ? [top, ...[...posts].reverse().filter(entry => entry !== top)] : [...posts].reverse())
+    for (const article of box.querySelectorAll('#profileFeed > article')) article.classList.toggle('is-pinned', Boolean(top) && article.dataset.key === String(top.id))
+  }
+
+  preview() {
+    const head = this.$('gramProfile').querySelector('.profile-head')
+    const form = head?.querySelector('#editProfile')
+    if (!form) return
+    const accent = form.querySelector('#editAccent').value
+    const banner = head.querySelector('#editBanner')
+    banner.className = `banner style-${form.querySelector('#edit_style').value}`
+    banner.style.setProperty('--accent', accent)
+    if (this.view.dropBanner) banner.innerHTML = ''
+    const ring = head.querySelector('#editFace .ring')
+    ring.className = `ring ring-${form.querySelector('#edit_ring').value}`
+    ring.style.setProperty('--accent', accent)
   }
 
   renderDms() {
