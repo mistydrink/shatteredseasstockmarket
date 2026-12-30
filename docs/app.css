@@ -350,7 +350,7 @@ td button:hover { color: var(--blue); }
   --line: #22404d;
   --soft: #93abb9;
 }
-.casino-page { display: grid; grid-template-rows: minmax(0, 1fr) 230px; gap: 6px; }
+.casino-page { display: grid; grid-template-rows: minmax(0, 1fr) clamp(150px, 24vh, 260px); gap: 6px; }
 .table { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 0; border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 .controls { display: flex; flex-direction: column; gap: 10px; padding: 18px; background: #172e3a; overflow-y: auto; }
 .controls label { display: block; margin-bottom: 6px; font-size: .8125rem; }
@@ -397,6 +397,10 @@ td button:hover { color: var(--blue); }
 .puck.lose { background: #ff5f57; color: #fff; }
 .ticks { display: flex; justify-content: space-between; width: min(640px, 90%); color: var(--soft); font-size: .8125rem; font-variant-numeric: tabular-nums; margin-top: -26px; }
 .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: min(460px, 100%); }
+@media (min-width: 861px) {
+  .stage { container-type: size; }
+  .grid { gap: clamp(6px, 1.6cqh, 12px); width: min(100%, 620px, calc(100cqh - 8px)); }
+}
 .tile { aspect-ratio: 1; border-radius: 12px; background: var(--lifted); box-shadow: inset 0 -5px rgb(0 0 0 / .25); transition: transform .2s var(--ease), background .2s; }
 .grid.live .tile:not(.gem):not(.bomb):hover { transform: translateY(-3px); background: #3a6073; }
 .tile svg { width: 58%; height: 58%; margin: auto; display: block; }
@@ -439,12 +443,12 @@ td button:hover { color: var(--blue); }
 .stage.blackjack { grid-template-rows: 1fr auto 1fr; gap: 14px; }
 .hand { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .cards { display: flex; min-height: 132px; }
-.card { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 92px; height: 132px; margin-left: -34px; padding: 10px 12px; border-radius: 10px; background: #f5f5f7; color: #111; box-shadow: 0 8px 20px rgb(0 0 0 / .35); animation: dealt .35s var(--ease); }
-.card:first-child { margin-left: 0; }
-.card b { font-size: 1.375rem; line-height: 1; }
-.card i { align-self: flex-end; font-size: 2rem; line-height: 1; font-style: normal; }
-.card.red { color: #d8323a; }
-.card.back { background: repeating-linear-gradient(45deg, #00a855 0 8px, #00d26a 8px 16px); box-shadow: inset 0 0 0 5px #f5f5f7, 0 8px 20px rgb(0 0 0 / .35); }
+.playing { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 92px; height: 132px; margin-left: -34px; padding: 10px 12px; border-radius: 10px; background: #f5f5f7; color: #111; box-shadow: 0 8px 20px rgb(0 0 0 / .35); animation: dealt .35s var(--ease); }
+.playing:first-child { margin-left: 0; }
+.playing b { font-size: 1.375rem; line-height: 1; }
+.playing i { align-self: flex-end; font-size: 2rem; line-height: 1; font-style: normal; }
+.playing.red { color: #d8323a; }
+.playing.back { background: repeating-linear-gradient(45deg, #00a855 0 8px, #00d26a 8px 16px); box-shadow: inset 0 0 0 5px #f5f5f7, 0 8px 20px rgb(0 0 0 / .35); }
 @keyframes dealt { from { opacity: 0; transform: translate(80px, -60px) rotate(8deg); } }
 .total { min-width: 44px; height: 30px; padding: 0 10px; border-radius: 15px; display: grid; place-items: center; background: var(--raised); font-weight: 700; font-variant-numeric: tabular-nums; }
 .total:empty { visibility: hidden; }
@@ -456,7 +460,11 @@ td button:hover { color: var(--blue); }
 .moves .plain { margin: 0; background: var(--raised); }
 .moves .plain:disabled { opacity: .35; }
 .stage.keno { align-content: center; gap: 18px; }
-.keno { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; width: min(600px, 100%); }
+.keno-board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; width: min(600px, 100%); }
+@media (min-width: 861px) {
+  .keno-board { gap: clamp(5px, 1.2cqh, 12px); width: min(100%, 900px, calc(170cqh - 160px)); font-size: clamp(.8125rem, 2.6cqh, 1.375rem); }
+  .paytable { width: min(100%, 900px, calc(170cqh - 160px)); min-width: min(100%, 420px); }
+}
 .ball { aspect-ratio: 1.15; border-radius: 10px; background: var(--lifted); font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: inset 0 -4px rgb(0 0 0 / .25); transition: background .15s, transform .2s var(--ease); }
 .ball:hover { transform: translateY(-2px); }
 .ball.on { background: #7b5cff; }
@@ -543,6 +551,21 @@ td button:hover { color: var(--blue); }
 .coin { width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: #ffd60a; box-shadow: inset 0 0 0 3px #e0a800; }
 .share { width: 30px; height: 20px; border-radius: 4px; background: #f5f5f7; box-shadow: inset 0 0 0 2px #ffd60a, inset 0 0 0 4px #f5f5f7, inset 0 0 0 5px #d8c36a; }
 
+@media (max-width: 1600px) and (min-width: 861px) {
+  .bar { gap: 12px; }
+  .pages a { padding: 0 11px; }
+  .modes a { padding: 0 11px; }
+  .account, .account dl { gap: 14px; }
+  .market { font-size: .8125rem; }
+}
+
+@media (max-width: 1380px) and (min-width: 861px) {
+  .brand span, .chat-open span, #logout span { display: none; }
+  .chat-open, #logout { display: grid; place-items: center; width: 36px; padding: 0; }
+  .chat-open svg, #logout svg { display: block; }
+  .bar .market span:not(.dot) { display: none; }
+}
+
 @media (max-width: 1180px) and (min-width: 861px) {
   .market-page { grid-template-columns: minmax(0, 1fr) 312px; }
   .chart-head { flex-wrap: wrap; }
@@ -593,8 +616,8 @@ td button:hover { color: var(--blue); }
   .stage.roulette { display: flex; flex-direction: column; }
   .felt { width: 100%; overflow-x: auto; }
   .nums, .dozens, .outside { min-width: 560px; }
-  .keno { gap: 6px; }
-  .card { width: 72px; height: 104px; margin-left: -28px; }
+  .keno-board { gap: 6px; }
+  .playing { width: 72px; height: 104px; margin-left: -28px; }
   .cards { min-height: 104px; }
   .feed-panel { margin-top: 6px; height: 360px; }
   .play { margin-top: 6px; }
@@ -629,6 +652,16 @@ td button:hover { color: var(--blue); }
   th, td { padding: 0 8px; }
   td { height: 52px; }
   .wide { display: none; }
+}
+
+@media (max-height: 900px) and (min-width: 861px) {
+  .controls { gap: 7px; padding: 14px 16px; }
+  .controls label { margin-bottom: 4px; }
+  .controls input, .controls .bet button, .controls .plain { height: 40px; }
+  .controls .bet button { width: 44px; }
+  .options .segments button { height: 34px; }
+  .value { margin-bottom: 2px; }
+  .play { height: 46px; flex: none; }
 }
 
 @media (max-height: 760px) and (min-width: 861px) {
