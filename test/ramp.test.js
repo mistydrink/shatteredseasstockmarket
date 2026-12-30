@@ -93,7 +93,7 @@ test('big trades, theses and posts show up on shatteredgram', () => {
   trade(s, 'a', { side: 'sell', stock: 'tonk', qty: 100, price: 1000, thesis: 'locking in' }, 2)
   trade(s, 'b', { side: 'buy', stock: 'tonk', qty: 100, price: 1000 }, 3)
   assert.deepEqual(s.posts.map(p => p.kind), ['trade', 'thesis'])
-  post(s, 'a', { text: 'gm', image: true }, 10000, m => { throw new Error(m) })
+  post(s, 'a', { text: 'gm', image: 'data:image/jpeg;base64,AAAA' }, 10000, m => { throw new Error(m) })
   assert.throws(() => post(s, 'a', { text: 'again' }, 11000, m => { throw new Error(m) }), /Slow down/)
   assert.throws(() => post(s, 'b', { text: '' }, 20000, m => { throw new Error(m) }), /Write something/)
   assert.equal(s.posts.at(-1).image, true)
