@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=97a19821">
+<link rel="stylesheet" href="app.css?v=c3c78259">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -174,7 +174,6 @@
         <div><dt>Sell</dt><dd>Turn shares you own back into cash.</dd></div>
         <div><dt>Short</dt><dd>Bet that a price will drop.</dd></div>
         <div><dt>Cover</dt><dd>Close your short.</dd></div>
-        <div><dt>Boost</dt><dd>Spend cash to raise your own stock. Every ₪10 raises it by ₪1, and that cash is gone.</dd></div>
         <div><dt>Bailout</dt><dd>If your portfolio drops under ₪10, Misty Conglomerate gives you shares to bring you back to ₪50.</dd></div>
       </dl>
 
@@ -228,7 +227,8 @@
 
       <h2>Casino</h2>
       <p>Switch to Casino at the top to play. Your cash is the same on both sides, so winnings can go straight into stocks. You can only bet cash you have free. Money sitting in stocks has to be sold first.</p>
-      <p>Misty is the house. Lost bets, boosts and money taken away by the admin go to the house, and wins and money handed out come from it.</p>
+      <p>Misty is the house. Lost bets and money taken away by the admin go to the house, and wins and money handed out come from it.</p>
+      <p>The house always wins. In every game, you come out ahead on about 1 round in 1,000. The other rounds end even or lose. The win chance shown in Dice and Limbo already includes this. One bet can't be more than 1% of what the house holds.</p>
       <dl class="terms">
         <div><dt>Plinko</dt><dd>Drop a ball through the pegs. The edges pay the most and the middle the least. More rows and higher risk mean bigger edges and smaller middles.</dd></div>
         <div><dt>Dice</dt><dd>Pick a number and bet the roll lands over or under it. The less likely your pick, the more it pays.</dd></div>
@@ -239,10 +239,9 @@
         <div><dt>Keno</dt><dd>Pick up to 10 of 40 numbers and 10 get drawn. The more of yours that come up, the more it pays, and the pay table shows what each count is worth.</dd></div>
         <div><dt>Wheel</dt><dd>Spin a wheel of 30 slices. Low risk wins often but small, and high risk has one huge slice and nothing else.</dd></div>
       </dl>
-      <p>The house keeps <b id="guideEdge"></b> of every bet on average in Plinko, Dice, Limbo, Mines, Keno and Wheel. Roulette keeps about 5.3% and Blackjack about 2%. The longer you play, the more likely you are to lose.</p>
 
       <h2>Reading the chart</h2>
-      <p>Faces show who traded and when. Green is a buy or a cover, red is a sell or a short, and gold is a boost. A number means several trades happened close together, so click it to zoom in.</p>
+      <p>Faces show who traded and when. Green is a buy or a cover, red is a sell or a short. A number means several trades happened close together, so click it to zoom in.</p>
       <p>Faces on the left edge are people holding the stock right now. Each one sits at the average price they got in at.</p>
     </article>
   </main>
@@ -265,6 +264,14 @@
     <div id="dealNote" class="field"><label for="dealText">Note</label><input id="dealText" maxlength="80" autocomplete="off"></div>
     <button class="primary" type="submit" value="go" id="dealGo"></button>
     <button class="plain" type="submit" value="cancel" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+
+<dialog id="notice" class="settings notice">
+  <form method="dialog">
+    <h2 id="noticeTitle"></h2>
+    <div id="noticeBody"></div>
+    <button class="primary" type="submit">Got it</button>
   </form>
 </dialog>
 
@@ -291,6 +298,6 @@
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=97a19821"></script>
+<script type="module" src="app.js?v=c3c78259"></script>
 </body>
 </html>
