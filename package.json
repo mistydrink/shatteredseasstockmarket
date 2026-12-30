@@ -10,9 +10,14 @@
     "dev": "node scripts/dev.js",
     "test": "node --test test/*.test.js",
     "logins": "node scripts/logins.js",
-    "stamp": "node scripts/stamp.js"
+    "stamp": "node scripts/stamp.js",
+    "vendor": "esbuild scripts/blob-entry.js --bundle --format=esm --platform=browser --minify --outfile=docs/vendor/blob.js"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }
