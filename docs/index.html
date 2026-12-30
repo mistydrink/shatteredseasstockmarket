@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=562498a9">
+<link rel="stylesheet" href="app.css?v=bc4838e7">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -25,8 +25,19 @@
 <div id="app" class="app" hidden>
   <header class="bar">
     <div class="brand"><img src="mark.svg" alt="" width="28" height="28"><span>Shattered Seas</span></div>
-    <nav class="segments pages" id="pages" aria-label="Pages">
+    <nav class="segments modes" id="modes" aria-label="Mode">
       <a href="#market">Market</a>
+      <a href="#casino/plinko">Casino</a>
+    </nav>
+    <nav class="segments pages" id="games" aria-label="Games" hidden>
+      <a href="#casino/plinko">Plinko</a>
+      <a href="#casino/dice">Dice</a>
+      <a href="#casino/limbo">Limbo</a>
+      <a href="#casino/mines">Mines</a>
+      <a href="#casino/roulette">Roulette</a>
+    </nav>
+    <nav class="segments pages" id="pages" aria-label="Pages">
+      <a href="#market">Trade</a>
       <a href="#portfolios">Portfolios</a>
       <a href="#guide">Guide</a>
     </nav>
@@ -72,8 +83,31 @@
         <button type="submit" value="1">Add</button>
         <button type="submit" value="-1">Remove</button>
       </form>
+      <div class="deals" id="deals" hidden>
+        <button type="button" class="plain" id="giveMoney">Send money</button>
+        <button type="button" class="plain" id="giveShares">Offer shares</button>
+      </div>
       <div class="segments" id="tabs" role="group" aria-label="Portfolio details"></div>
       <div class="book" id="book" tabindex="0" role="region" aria-label="Portfolio table"></div>
+    </section>
+  </main>
+
+  <main class="page casino-page" id="casinoPage" hidden>
+    <section class="table">
+      <form class="controls" id="controls">
+        <div id="betField">
+          <label for="bet">Bet</label>
+          <div class="bet"><input id="bet" inputmode="decimal" autocomplete="off" value="1.00"><button type="button" data-bet="half">½</button><button type="button" data-bet="double">2×</button><button type="button" data-bet="max">Max</button></div>
+        </div>
+        <div id="houseLine" class="house" hidden><label>House</label><p class="value" id="houseCash"></p><div class="market" id="casinoSwitch"></div></div>
+        <div class="options" id="options"></div>
+        <button class="primary play" id="play" type="submit">Bet</button>
+      </form>
+      <div class="stage" id="stage"></div>
+    </section>
+    <section class="feed-panel">
+      <div class="segments" id="feedTabs" role="group" aria-label="Bets"></div>
+      <div class="book" id="feed"></div>
     </section>
   </main>
 
@@ -137,6 +171,21 @@
       <h2>Chat</h2>
       <p>Open Chat at the top to talk with everyone. Trades with a thesis show up there as cards.</p>
 
+      <h2>Sending money and shares</h2>
+      <p>Open someone's portfolio to send them money or offer them shares for a price you pick. They accept or decline under Offers on their own portfolio, and the shares and cash swap at once. You can only send cash you have free, not cash locked up in a short.</p>
+
+      <h2>Casino</h2>
+      <p>Switch to Casino at the top to play. Your cash is the same on both sides, so winnings can go straight into stocks. You can only bet cash you have free. Money sitting in stocks has to be sold first.</p>
+      <p>Misty is the house. Lost bets go to the house and wins are paid out of it.</p>
+      <dl class="terms">
+        <div><dt>Plinko</dt><dd>Drop a ball through the pegs. The edges pay the most and the middle the least. More rows and higher risk mean bigger edges and smaller middles.</dd></div>
+        <div><dt>Dice</dt><dd>Pick a number and bet the roll lands over or under it. The less likely your pick, the more it pays.</dd></div>
+        <div><dt>Limbo</dt><dd>Pick a multiplier. If the result reaches it, you win your bet times that multiplier.</dd></div>
+        <div><dt>Mines</dt><dd>Pick tiles on a 5 by 5 grid. Every gem raises your payout and a mine loses the bet. Cash out whenever you like.</dd></div>
+        <div><dt>Roulette</dt><dd>Put chips on numbers or groups, then spin. A single number pays 35 to 1, a dozen or column pays 2 to 1, and red, black, odd, even, high or low pay 1 to 1.</dd></div>
+      </dl>
+      <p>Plinko, Dice, Limbo and Mines pay back 99% on average. Roulette has one green zero, so it pays back about 97.3%. Over time the house always comes out ahead.</p>
+
       <h2>Reading the chart</h2>
       <p>Faces show who traded and when. Green is a buy or a cover, red is a sell or a short, and gold is a boost. A number means several trades happened close together, so click it to zoom in.</p>
       <p>Faces on the left edge are people holding the stock right now. Each one sits at the average price they got in at.</p>
@@ -148,6 +197,18 @@
     <form class="say" id="say"><input id="line" maxlength="300" autocomplete="off" aria-label="Message"><button type="submit">Send</button></form>
   </aside>
 </div>
+
+<dialog id="deal" class="settings deal">
+  <form method="dialog" id="dealForm">
+    <h2 id="dealTitle"></h2>
+    <div id="dealStock" class="field"><label for="dealPick">Stock</label><select id="dealPick"></select></div>
+    <div id="dealQty" class="field"><label for="dealShares">Shares</label><input id="dealShares" inputmode="decimal" autocomplete="off"></div>
+    <div class="field"><label for="dealAmount" id="dealAmountName"></label><input id="dealAmount" inputmode="decimal" autocomplete="off"></div>
+    <div id="dealNote" class="field"><label for="dealText">Note</label><input id="dealText" maxlength="80" autocomplete="off"></div>
+    <button class="primary" type="submit" value="go" id="dealGo"></button>
+    <button class="plain" type="submit" value="cancel" formnovalidate>Cancel</button>
+  </form>
+</dialog>
 
 <dialog id="settings" class="settings" aria-label="Settings">
   <h2>Settings</h2>
@@ -163,6 +224,6 @@
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=562498a9"></script>
+<script type="module" src="app.js?v=bc4838e7"></script>
 </body>
 </html>
