@@ -122,3 +122,16 @@ test('chat, orders and markers go through the API', async t => {
   assert.deepEqual(jaco.book.orders, [])
   assert.ok(jaco.players.every(player => !player.orders))
 })
+
+test('games return a result and the house shows its cash', async t => {
+  const { call, as } = await boot(t)
+  const res = await (await call('dice', { bet: 10000, target: 5000, over: true }, as('kah'))).json()
+  assert.ok(Number.isInteger(res.result.roll))
+  assert.equal(res.book.cash + res.house, 1000000 + 18000000000)
+  assert.equal((await call('dice', { bet: 10000, target: 5000, over: true }, as('admin'))).status, 403)
+  assert.equal((await call('casino', { open: false }, as('admin'))).status, 200)
+  assert.equal((await call('limbo', { bet: 10000, target: 200 }, as('jaco'))).status, 400)
+  await call('mines', { bet: 10000, mines: 5 }, as('jaco'))
+  const text = await (await call('casino', { open: true }, as('admin'))).text()
+  assert.ok(!text.includes('bombs'))
+})

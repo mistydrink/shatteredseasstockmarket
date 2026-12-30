@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bailout, boost, cancelOrder, chat, create, draw, erase, placeOrder, setCompany, left, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
+import { answer, offer, sendMoney, bailout, boost, cancelOrder, chat, create, draw, erase, placeOrder, setCompany, left, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
 
 const fresh = () => create(['a', 'b'], 0, 'x')
 const order = (state, side, qty, stock = 'tonk', user = 'a') =>
@@ -242,4 +242,33 @@ test('markers are saved per person and stock', () => {
   assert.equal(s.notes.a.tonk.length, 1)
   erase(s, 'a', { stock: 'tonk', id: 'all' })
   assert.equal(s.notes.a.tonk, undefined)
+})
+
+test('players can send each other money but not money tied up in stocks', () => {
+  const s = fresh()
+  sendMoney(s, 'a', { to: 'b', amount: 200000, note: 'rent' }, 1)
+  assert.equal(s.users.a.cash, 800000)
+  assert.equal(s.users.b.cash, 1200000)
+  assert.equal(s.users.b.log[0].side, 'received')
+  order(s, 'buy', 8)
+  assert.throws(() => sendMoney(s, 'a', { to: 'b', amount: 100000 }, 2), /tied up in stocks/)
+  assert.throws(() => sendMoney(s, 'a', { to: 'a', amount: 100 }, 2), /Pick someone/)
+})
+
+test('share offers move shares and cash when accepted', () => {
+  const s = fresh()
+  order(s, 'buy', 4)
+  offer(s, 'a', { to: 'b', stock: 'tonk', qty: 300, total: 500000 }, 1)
+  assert.throws(() => answer(s, 'x', { id: 1, accept: true }, 2), /not yours/)
+  answer(s, 'b', { id: 1, accept: true }, 2)
+  assert.equal(s.users.a.pos.tonk.q, 100)
+  assert.equal(s.users.a.cash, 600000 + 500000)
+  assert.equal(s.users.a.log[0].gain, 200000)
+  assert.deepEqual(s.users.b.pos.tonk, { q: 300, basis: 500000 })
+  assert.equal(s.users.b.cash, 500000)
+  assert.equal(s.offers.length, 0)
+  assert.throws(() => offer(s, 'a', { to: 'b', stock: 'tonk', qty: 200, total: 1 }, 3), /own that many/)
+  offer(s, 'a', { to: 'b', stock: 'tonk', qty: 100, total: 1 }, 3)
+  answer(s, 'b', { id: 2, accept: false }, 4)
+  assert.equal(s.offers.length, 0)
 })
