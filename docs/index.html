@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=941827e3">
+<link rel="stylesheet" href="app.css?v=17aafaa8">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -31,10 +31,13 @@
     </nav>
     <nav class="segments pages" id="games" aria-label="Games" hidden>
       <a href="#casino/plinko">Plinko</a>
+      <a href="#casino/blackjack">Blackjack</a>
+      <a href="#casino/roulette">Roulette</a>
+      <a href="#casino/mines">Mines</a>
       <a href="#casino/dice">Dice</a>
       <a href="#casino/limbo">Limbo</a>
-      <a href="#casino/mines">Mines</a>
-      <a href="#casino/roulette">Roulette</a>
+      <a href="#casino/keno">Keno</a>
+      <a href="#casino/wheel">Wheel</a>
     </nav>
     <nav class="segments pages" id="pages" aria-label="Pages">
       <a href="#market">Trade</a>
@@ -99,7 +102,7 @@
           <label for="bet">Bet</label>
           <div class="bet"><input id="bet" inputmode="decimal" autocomplete="off" value="1.00"><button type="button" data-bet="half">½</button><button type="button" data-bet="double">2×</button><button type="button" data-bet="max">Max</button></div>
         </div>
-        <div id="houseLine" class="house" hidden><label>House</label><p class="value" id="houseCash"></p><div class="market" id="casinoSwitch"></div></div>
+        <div id="houseLine" class="house" hidden><label>House</label><p class="value" id="houseCash"></p><div class="market" id="casinoSwitch"></div><label for="edge">House edge %</label><div class="bet"><input id="edge" inputmode="decimal" autocomplete="off"><button type="button" id="setEdge">Set</button></div></div>
         <div class="options" id="options"></div>
         <button class="primary play" id="play" type="submit">Bet</button>
       </form>
@@ -182,9 +185,12 @@
         <div><dt>Dice</dt><dd>Pick a number and bet the roll lands over or under it. The less likely your pick, the more it pays.</dd></div>
         <div><dt>Limbo</dt><dd>Pick a multiplier. If the result reaches it, you win your bet times that multiplier.</dd></div>
         <div><dt>Mines</dt><dd>Pick tiles on a 5 by 5 grid. Every gem raises your payout and a mine loses the bet. Cash out whenever you like.</dd></div>
-        <div><dt>Roulette</dt><dd>Put chips on numbers or groups, then spin. A single number pays 35 to 1, a dozen or column pays 2 to 1, and red, black, odd, even, high or low pay 1 to 1.</dd></div>
+        <div><dt>Roulette</dt><dd>Put chips on numbers or groups, then spin. A single number pays 35 to 1, a dozen or column pays 2 to 1, and red, black, odd, even, high or low pay 1 to 1. The wheel has 0 and 00, and both lose every bet except a chip placed right on them.</dd></div>
+        <div><dt>Blackjack</dt><dd>Get closer to 21 than the dealer without going over. Hit for another card, stand to keep your hand, or double your bet for exactly one more card. A natural 21 pays 6 to 5, the dealer hits on soft 17, and there are no splits.</dd></div>
+        <div><dt>Keno</dt><dd>Pick up to 10 of 40 numbers and 10 get drawn. The more of yours that come up, the more it pays, and the pay table shows what each count is worth.</dd></div>
+        <div><dt>Wheel</dt><dd>Spin a wheel of 30 slices. Low risk wins often but small, and high risk has one huge slice and nothing else.</dd></div>
       </dl>
-      <p>Plinko, Dice, Limbo and Mines pay back 99% on average. Roulette has one green zero, so it pays back about 97.3%. Over time the house always comes out ahead.</p>
+      <p>The house keeps <b id="guideEdge"></b> of every bet on average in Plinko, Dice, Limbo, Mines, Keno and Wheel. Roulette keeps about 5.3% and Blackjack about 2%. The longer you play, the more likely you are to lose.</p>
 
       <h2>Reading the chart</h2>
       <p>Faces show who traded and when. Green is a buy or a cover, red is a sell or a short, and gold is a boost. A number means several trades happened close together, so click it to zoom in.</p>
@@ -224,6 +230,6 @@
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=941827e3"></script>
+<script type="module" src="app.js?v=17aafaa8"></script>
 </body>
 </html>
