@@ -298,7 +298,6 @@ export class Chart {
       ctx.beginPath()
       ctx.moveTo(X(points[0][0]), Y(points[0][1]))
       for (let i = 1; i < points.length; i++) {
-        ctx.lineTo(X(points[i][0]), Y(points[i - 1][1]))
         ctx.lineTo(X(points[i][0]), Y(points[i][1]))
       }
       ctx.lineTo(tip, Y(points.at(-1)[1]))
