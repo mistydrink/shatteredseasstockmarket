@@ -1,11 +1,11 @@
-import { Chart } from './chart.js?v=0a740f16'
-import { API } from './config.js?v=0a740f16'
-import { Marks } from './marks.js?v=0a740f16'
-import { Tools } from './tools.js?v=0a740f16'
-import { Casino } from './casino.js?v=0a740f16'
-import { photo, shrink } from './picture.js?v=0a740f16'
-import { Gram } from './gram.js?v=0a740f16'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=0a740f16'
+import { Chart } from './chart.js?v=aea88522'
+import { API } from './config.js?v=aea88522'
+import { Marks } from './marks.js?v=aea88522'
+import { Tools } from './tools.js?v=aea88522'
+import { Casino } from './casino.js?v=aea88522'
+import { photo, shrink } from './picture.js?v=aea88522'
+import { Gram } from './gram.js?v=aea88522'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=aea88522'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -707,7 +707,7 @@ $('ask').addEventListener('submit', async e => {
 
 function render(before) {
   notice(before)
-  gram ??= new Gram($('gram'), { data: () => data, api, send, say, esc, cash, price, amount, ticker, faceOf, nameOf, html, segments, photo, games: GAME_NAMES, done: DONE, kind: KIND, apply: next => { round++; apply(next) } })
+  gram ??= new Gram($('gram'), { data: () => data, api, send, say, esc, cash, price, amount, ticker, faceOf, nameOf, html, segments, photo, shrink, games: GAME_NAMES, done: DONE, kind: KIND, apply: next => { round++; apply(next) } })
   if (page() === 'gram') gram.render()
   renderPredict()
   renderLeaders()
