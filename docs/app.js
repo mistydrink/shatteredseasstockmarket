@@ -1,10 +1,10 @@
-import { Chart } from './chart.js?v=17aafaa8'
-import { API } from './config.js?v=17aafaa8'
-import { Marks } from './marks.js?v=17aafaa8'
-import { Tools } from './tools.js?v=17aafaa8'
-import { Casino } from './casino.js?v=17aafaa8'
-import { shrink } from './picture.js?v=17aafaa8'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=17aafaa8'
+import { Chart } from './chart.js?v=6fc1debc'
+import { API } from './config.js?v=6fc1debc'
+import { Marks } from './marks.js?v=6fc1debc'
+import { Tools } from './tools.js?v=6fc1debc'
+import { Casino } from './casino.js?v=6fc1debc'
+import { photo, shrink } from './picture.js?v=6fc1debc'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=6fc1debc'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -21,7 +21,8 @@ const RANGES = [['1H', 36e5], ['6H', 216e5], ['1D', 864e5], ['1W', 6048e5], ['Al
 const STYLES = [['Line', 'line'], ['Candles', 'candles']]
 const SIDES = [['Buy', 'buy'], ['Sell', 'sell'], ['Short', 'short'], ['Cover', 'cover']]
 const TINTS = ['#ffd60a', '#64d2ff', '#ff9f6b', '#b6e36b', '#ff8fa3', '#7ee0c0', '#f2c38b', '#8fb8ff', '#e6a0e8', '#f5f5f7']
-const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought' }
+const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought', lent: 'Lent', borrowed: 'Borrowed', collected: 'Collected', charged: 'Paid', repaid: 'Repaid', paid: 'Got repaid' }
+const TOWARD = new Set(['sent', 'gave', 'lent', 'charged', 'repaid'])
 const GAME_NAMES = { plinko: 'Plinko', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', roulette: 'Roulette', blackjack: 'Blackjack', keno: 'Keno', wheel: 'Wheel' }
 const KIND = { buy: 'rise', cover: 'rise', bailout: 'rise', boost: 'lift', sell: 'fall', short: 'fall', liquidated: 'fall' }
 
@@ -59,7 +60,7 @@ const current = () => data.stocks.find(stock => stock.id === ui.stock)
 const esc = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
 const ticker = stock => stock.id.toUpperCase()
 const mine = () => data.me.id === ui.stock
-const PAGES = { market: 'Trade', portfolios: 'Portfolios', guide: 'Guide', 'casino/plinko': 'Plinko', 'casino/dice': 'Dice', 'casino/limbo': 'Limbo', 'casino/mines': 'Mines', 'casino/roulette': 'Roulette', 'casino/blackjack': 'Blackjack', 'casino/keno': 'Keno', 'casino/wheel': 'Wheel' }
+const PAGES = { market: 'Trade', portfolios: 'Portfolios', gram: 'Shatteredgram', guide: 'Guide', 'casino/plinko': 'Plinko', 'casino/dice': 'Dice', 'casino/limbo': 'Limbo', 'casino/mines': 'Mines', 'casino/roulette': 'Roulette', 'casino/blackjack': 'Blackjack', 'casino/keno': 'Keno', 'casino/wheel': 'Wheel' }
 const page = () => {
   const hash = location.hash.slice(1)
   return Object.hasOwn(PAGES, hash) ? hash : hash === 'casino' ? 'casino/plinko' : 'market'
@@ -167,8 +168,8 @@ function renderBar() {
     if (company !== document.activeElement) company.value = data.stocks.find(stock => stock.id === data.me.id).name
     $('drop').hidden = !data.players.find(player => player.id === data.me.id).picture
   }
-  const wallet = data.book ? `<div><dt>Cash</dt><dd>${cash(Math.max(0, data.book.free - (casino?.pending() ?? 0)))}</dd></div>` : ''
-  html($('summary'), admin ? `<div><dt>House</dt><dd>${cash(data.house)}</dd></div>${wallet}` : `<div><dt>${data.me.name}</dt><dd>${cash(data.book.equity)}</dd></div><div><dt>Cash</dt><dd>${cash(Math.max(0, data.book.free - (casino?.pending() ?? 0)))}</dd></div>`)
+  const wallet = data.book ? `<div><dt>Cash</dt><dd class="${data.book.free < 0 ? 'down' : ''}">${cash(data.book.free - (casino?.pending() ?? 0))}</dd></div>` : ''
+  html($('summary'), admin ? `<div><dt>House</dt><dd>${cash(data.house)}</dd></div>${wallet}` : `<div><dt>${data.me.name}</dt><dd>${cash(data.book.equity)}</dd></div><div><dt>Cash</dt><dd class="${data.book.free < 0 ? 'down' : ''}">${cash(data.book.free - (casino?.pending() ?? 0))}</dd></div>`)
 }
 
 function limit(side) {
@@ -318,7 +319,7 @@ async function submit(e) {
   if (button.disabled) return
   if (data.me.role === 'admin') {
     const next = parse($('target').value)
-    await send(button, 'price', { stock: stock.id, price: next }, `${ticker(stock)} is now ${price(next)}`)
+    await send(button, 'price', { stock: stock.id, price: next }, `${ticker(stock)} is moving to ${price(next)}`)
     return
   }
   const qty = parse($('qty').value)
@@ -370,23 +371,40 @@ function orders() {
 function activity() {
   if (!data.book.log.length) return empty('No activity')
   return table([['Time', 1], ['Order', 1], ['Stock', 1], ['Shares', 'wide'], ['Price'], ['Profit']], data.book.log.map(entry => {
-    const other = entry.other ? ` ${entry.side === 'sent' || entry.side === 'gave' ? 'to' : 'from'} ${esc(nameOf(entry.other))}` : ''
+    const other = entry.other ? ` ${TOWARD.has(entry.side) ? 'to' : entry.side === 'paid' ? 'by' : 'from'} ${esc(nameOf(entry.other))}${entry.why === 'called' ? ', called in' : entry.why === 'due' ? ', due' : ''}` : ''
     const what = `${DONE[entry.side]}${entry.auto ? ' at price' : ''}${entry.side === 'missed' ? ` ${sideName(entry.order).toLowerCase()}` : ''}${other}`
     return `<tr><td>${new Date(entry.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td class="l">${what}</td><td class="l">${entry.stock ? entry.stock.toUpperCase() : ''}</td><td class="wide">${entry.qty === null ? '' : amount(entry.qty)}</td><td>${entry.price === null ? '' : price(entry.price)}</td><td class="${tone(entry.gain)}">${entry.gain === null ? '' : signed(entry.gain)}</td></tr>`
   }))
 }
 
+const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
 function offers() {
   const list = data.offers.filter(entry => entry.to === data.me.id || entry.from === data.me.id)
   if (!list.length) return empty('No offers')
-  return table([['From', 1], ['To', 1], ['Shares', 1], ['Price'], ['']], list.map(entry => {
+  return table([['From', 1], ['To', 1], ['Offer', 1], ['Price'], ['']], list.map(entry => {
     const incoming = entry.to === data.me.id
-    const stock = data.stocks.find(item => item.id === entry.stock)
-    const each = entry.qty ? Math.round(entry.total / entry.qty) : 0
     const buttons = incoming
       ? `<button type="button" class="pill go" data-answer="${entry.id}" data-accept="1">Accept</button><button type="button" class="pill" data-answer="${entry.id}">Decline</button>`
       : `<button type="button" class="pill" data-answer="${entry.id}">Cancel</button>`
+    if (entry.kind === 'loan') {
+      const owed = entry.amount + Math.floor(entry.amount * entry.rate / 10000)
+      return `<tr><td>${esc(nameOf(entry.from))}</td><td class="l">${esc(nameOf(entry.to))}</td><td class="l">Loan at ${(entry.rate / 100).toFixed(entry.rate % 100 ? 2 : 0)}%<small class="each">due ${when(entry.due)}</small></td><td>${cash(entry.amount)}<small class="each">${cash(owed)} back</small></td><td class="acts">${buttons}</td></tr>`
+    }
+    const stock = data.stocks.find(item => item.id === entry.stock)
+    const each = entry.qty ? Math.round(entry.total / entry.qty) : 0
     return `<tr><td>${esc(nameOf(entry.from))}</td><td class="l">${esc(nameOf(entry.to))}</td><td class="l">${amount(entry.qty)} ${ticker(stock)}</td><td>${cash(entry.total)}<small class="each">${price(each)} each</small></td><td class="acts">${buttons}</td></tr>`
+  }))
+}
+
+function loans() {
+  const list = data.loans.filter(loan => loan.lender === data.me.id || loan.borrower === data.me.id)
+  if (!list.length) return empty('No loans')
+  return table([['Lender', 1], ['Borrower', 1], ['Lent'], ['Owed'], ['Due', 'wide'], ['']], list.map(loan => {
+    const button = loan.borrower === data.me.id
+      ? `<button type="button" class="pill go" data-repay="${loan.id}">Repay</button>`
+      : `<button type="button" class="pill" data-call="${loan.id}">Call in</button>`
+    return `<tr><td>${esc(nameOf(loan.lender))}</td><td class="l">${esc(nameOf(loan.borrower))}</td><td>${cash(loan.principal)}</td><td>${cash(loan.owed)}</td><td class="wide">${when(loan.due)}</td><td class="acts">${button}</td></tr>`
   }))
 }
 
@@ -412,7 +430,8 @@ function renderPeople() {
     gain += q > 0 ? size - basis : basis - size
     return { size, short: q < 0, color: tint(data.stocks, stock.id) }
   }), { size: free, short: false, color: 'var(--lifted)' }]
-  html($('stats'), `<div><dt>Cash</dt><dd>${cash(free)}</dd></div><div><dt>Holdings</dt><dd>${cash(value)}</dd></div><div><dt>Profit</dt><dd class="${tone(gain)}">${signed(gain)}</dd></div>`)
+  const owes = data.loans.filter(loan => loan.borrower === person.id).reduce((sum, loan) => sum + loan.owed, 0)
+  html($('stats'), `<div><dt>Cash</dt><dd class="${person.free < 0 ? 'down' : ''}">${cash(person.free)}</dd></div>${owes ? `<div><dt>Owes</dt><dd class="down">${cash(owes)}</dd></div>` : ''}<div><dt>Holdings</dt><dd>${cash(value)}</dd></div><div><dt>Profit</dt><dd class="${tone(gain)}">${signed(gain)}</dd></div>`)
   const split = $('split')
   if (!split.children.length) {
     split.innerHTML = parts.map(part => `<i style="flex:0 0 0;--tint:${part.color}"></i>`).join('')
@@ -431,8 +450,8 @@ function renderPeople() {
   $('tabs').hidden = !self
   if (!self) ui.tab = 'holdings'
   const waiting = data.offers.filter(entry => entry.to === data.me.id).length
-  segments($('tabs'), [['Holdings', 'holdings'], ['Activity', 'activity'], ['Orders', 'orders'], [waiting ? `Offers <i class="count">${waiting}</i>` : 'Offers', 'offers']], ui.tab, tab => { ui.tab = tab; renderPeople() })
-  html($('book'), { activity, orders, offers }[ui.tab]?.() ?? holdings(person))
+  segments($('tabs'), [['Holdings', 'holdings'], ['Activity', 'activity'], ['Orders', 'orders'], [waiting ? `Offers <i class="count">${waiting}</i>` : 'Offers', 'offers'], ['Loans', 'loans']], ui.tab, tab => { ui.tab = tab; renderPeople() })
+  html($('book'), { activity, orders, offers, loans }[ui.tab]?.() ?? holdings(person))
 }
 
 function enterPerson() {
@@ -451,6 +470,7 @@ function renderPage() {
   $('marketPage').hidden = now !== 'market'
   $('peoplePage').hidden = now !== 'portfolios'
   $('guidePage').hidden = now !== 'guide'
+  $('gramPage').hidden = now !== 'gram'
   $('casinoPage').hidden = !gaming
   $('pages').hidden = gaming
   $('games').hidden = !gaming
@@ -465,7 +485,8 @@ function renderPage() {
   }
   if (gaming) casino.mount(now.slice(7))
   if (!moved) return
-  enter($({ market: 'marketPage', portfolios: 'peoplePage', guide: 'guidePage' }[now] ?? 'casinoPage'))
+  if (now === 'gram') renderGram()
+  enter($({ market: 'marketPage', portfolios: 'peoplePage', guide: 'guidePage', gram: 'gramPage' }[now] ?? 'casinoPage'))
   if (now === 'guide') guess()
   if (now === 'market' && chart.id) chart.intro()
 }
@@ -552,18 +573,87 @@ function notice(before) {
   if (!before?.book || !data.book) return
   const old = new Set(before.offers.map(entry => entry.id))
   for (const entry of data.offers) {
-    if (entry.to === data.me.id && !old.has(entry.id)) say(`${nameOf(entry.from)} offered you ${amount(entry.qty)} ${entry.stock.toUpperCase()} for ${cash(entry.total)}`)
+    if (entry.to !== data.me.id || old.has(entry.id)) continue
+    say(entry.kind === 'loan' ? `${nameOf(entry.from)} offered to lend you ${cash(entry.amount)}` : `${nameOf(entry.from)} offered you ${amount(entry.qty)} ${entry.stock.toUpperCase()} for ${cash(entry.total)}`)
   }
   const seenAt = before.book.log[0]?.t ?? 0
   for (const entry of data.book.log) {
     if (entry.t <= seenAt) break
     if (entry.side === 'received') say(`${nameOf(entry.other)} sent you ${cash(entry.gain)}`)
     if (entry.side === 'gave') say(`${nameOf(entry.other)} bought ${amount(entry.qty)} ${entry.stock.toUpperCase()} from you`)
+    if (entry.side === 'charged') say(entry.why === 'called' ? `${nameOf(entry.other)} called in your loan for ${cash(-entry.gain)}` : `Your loan from ${nameOf(entry.other)} was due: ${cash(-entry.gain)} taken`, true)
+    if (entry.side === 'paid') say(`${nameOf(entry.other)} repaid you ${cash(entry.gain)}`)
+    if (entry.side === 'borrowed') say(`You borrowed ${cash(entry.gain)} from ${nameOf(entry.other)}`)
   }
 }
 
+const images = new Map()
+
+function gramLine(entry) {
+  const stock = entry.stock ? data.stocks.find(item => item.id === entry.stock) : null
+  if (entry.kind === 'win') return `<div class="gram-win"><b>${(entry.mult / 10000).toFixed(2)}×</b><span>Won ${cash(entry.pay)} on ${GAME_NAMES[entry.game]}</span></div>`
+  if (entry.kind === 'loan') return `<div class="gram-trade"><b>Loan</b><span>Lent ${cash(entry.amount)} to ${esc(nameOf(entry.other))} at ${entry.rate / 100}%, due ${when(entry.due)}</span></div>`
+  if (entry.kind === 'deal') return `<div class="gram-trade fall"><b>${ticker(stock)}</b><span>Sold ${amount(entry.qty)} to ${esc(nameOf(entry.other))} for ${cash(entry.total)}</span></div>`
+  if (entry.kind === 'trade' || entry.kind === 'thesis') {
+    return `<div class="gram-trade ${KIND[entry.side] ?? ''}"><b>${ticker(stock)}</b><span>${DONE[entry.side]} ${amount(entry.qty)} at ${price(entry.price)} · ${cash(entry.qty * entry.price)}</span></div>${entry.text ? `<p class="caption thesis">${esc(entry.text)}</p>` : ''}`
+  }
+  return `${entry.image ? `<div class="shot"><img data-img="${entry.id}" alt=""></div>` : ''}${entry.text ? `<p class="caption">${esc(entry.text)}</p>` : ''}`
+}
+
+function renderGram() {
+  if (page() !== 'gram') return
+  html($('composeFace'), faceOf(data.me.id))
+  const posts = [...data.posts].reverse()
+  html($('gramFeed'), posts.length ? posts.map(entry => `<article class="post" data-post="${entry.id}"><header>${faceOf(entry.who)}<div><b>${esc(nameOf(entry.who))}</b><small>${when(entry.t)}</small></div></header>${gramLine(entry)}</article>`).join('') : empty('No posts yet'))
+  for (const img of $('gramFeed').querySelectorAll('img[data-img]')) {
+    const id = img.dataset.img
+    if (images.has(id)) {
+      const url = images.get(id)
+      if (url && img.src !== url) img.src = url
+      continue
+    }
+    images.set(id, null)
+    api(`image?id=${id}`).then(async ({ data: source }) => {
+      images.set(id, URL.createObjectURL(await (await fetch(source)).blob()))
+      for (const el of $('gramFeed').querySelectorAll(`img[data-img="${id}"]`)) el.src = images.get(id)
+    }, () => setTimeout(() => images.delete(id), 3000))
+  }
+}
+
+let attached = null
+
+$('attach').addEventListener('click', () => $('shot').click())
+$('shot').addEventListener('change', async e => {
+  const [file] = e.target.files
+  e.target.value = ''
+  if (!file) return
+  try {
+    attached = await photo(file)
+  } catch {
+    return say('That picture does not work', true)
+  }
+  $('preview').src = attached
+  $('previewBox').hidden = false
+})
+$('unattach').addEventListener('click', () => {
+  attached = null
+  $('previewBox').hidden = true
+})
+$('compose').addEventListener('submit', async e => {
+  e.preventDefault()
+  const text = $('caption').value.trim()
+  if (!text && !attached) return say('Write something or add a picture', true)
+  if (await send($('postGo'), 'post', { text, ...(attached && { image: attached }) }, 'Posted')) {
+    if (attached) images.delete(String(data.posts.at(-1).id))
+    $('caption').value = ''
+    attached = null
+    $('previewBox').hidden = true
+  }
+})
+
 function render(before) {
   notice(before)
+  renderGram()
   $('guideEdge').textContent = (data.casino.edge / 100).toFixed(data.casino.edge % 100 ? 2 : 0) + '%'
   renderBar()
   renderChat()
@@ -692,6 +782,10 @@ $('list').addEventListener('click', e => {
 })
 
 $('book').addEventListener('click', e => {
+  const repayment = e.target.closest('[data-repay]')
+  if (repayment) return send(repayment, 'repay', { id: Number(repayment.dataset.repay) }, 'Loan repaid')
+  const calling = e.target.closest('[data-call]')
+  if (calling) return send(calling, 'callin', { id: Number(calling.dataset.call) }, 'Loan called in')
   const reply = e.target.closest('[data-answer]')
   if (reply) {
     const accept = Boolean(reply.dataset.accept)
@@ -711,11 +805,17 @@ function openDeal(kind) {
   const person = data.players.find(player => player.id === ui.person)
   dealing = { kind, to: person.id }
   const shares = kind === 'shares'
-  $('dealTitle').textContent = shares ? `Offer shares to ${person.name}` : `Send money to ${person.name}`
+  const loan = kind === 'loan'
+  $('dealTitle').textContent = shares ? `Offer shares to ${person.name}` : loan ? `Lend money to ${person.name}` : `Send money to ${person.name}`
   $('dealStock').hidden = $('dealQty').hidden = !shares
-  $('dealNote').hidden = shares
+  $('dealRate').hidden = $('dealDue').hidden = !loan
+  $('dealNote').hidden = shares || loan
   $('dealAmountName').textContent = shares ? 'Price for all' : 'Amount'
-  $('dealGo').textContent = shares ? 'Send offer' : 'Send'
+  $('dealGo').textContent = shares || loan ? 'Send offer' : 'Send'
+  const tomorrow = new Date(Date.now() + 864e5)
+  tomorrow.setMinutes(tomorrow.getMinutes() - tomorrow.getTimezoneOffset())
+  $('dealWhen').value = tomorrow.toISOString().slice(0, 16)
+  $('dealInterest').value = '10'
   const owned = data.stocks.filter(stock => (data.book.pos[stock.id]?.q ?? 0) > 0)
   $('dealPick').innerHTML = owned.map(stock => `<option value="${stock.id}">${ticker(stock)} · ${amount(data.book.pos[stock.id].q)} owned</option>`).join('')
   for (const id of ['dealShares', 'dealAmount', 'dealText']) $(id).value = ''
@@ -725,6 +825,7 @@ function openDeal(kind) {
 
 $('giveMoney').addEventListener('click', () => openDeal('money'))
 $('giveShares').addEventListener('click', () => openDeal('shares'))
+$('giveLoan').addEventListener('click', () => openDeal('loan'))
 $('dealForm').addEventListener('submit', async e => {
   if (e.submitter?.value !== 'go') return
   e.preventDefault()
@@ -735,6 +836,13 @@ $('dealForm').addEventListener('submit', async e => {
     if (!(amountRaw >= 100)) return say('Enter a valid amount', true)
     const note = $('dealText').value.trim()
     done = await send(button, 'send', { to: dealing.to, amount: amountRaw, ...(note && { note }) }, `Sent ${cash(amountRaw)} to ${nameOf(dealing.to)}`)
+  } else if (dealing.kind === 'loan') {
+    const rate = Math.round(Number($('dealInterest').value) * 100)
+    const due = new Date($('dealWhen').value).getTime()
+    if (!(amountRaw >= 100)) return say('Enter a valid amount', true)
+    if (!Number.isInteger(rate) || rate < 0) return say('Enter the interest', true)
+    if (!(due > Date.now())) return say('Pick a due date', true)
+    done = await send(button, 'lend', { to: dealing.to, amount: amountRaw, rate, due }, `Loan offer sent to ${nameOf(dealing.to)}`)
   } else {
     const qty = parse($('dealShares').value)
     if (!(qty > 0) || !(amountRaw >= 0)) return say('Enter shares and a price', true)
