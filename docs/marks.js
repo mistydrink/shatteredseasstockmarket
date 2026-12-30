@@ -1,12 +1,13 @@
 const NEAR = 30
 const CHIP = 68
-const RISE = { buy: 1, cover: 1, bailout: 1, boost: 2, sell: -1, short: -1, liquidated: -1 }
+const RISE = { buy: 1, cover: 1, bailout: 1, boost: 2, sell: -1, short: -1, liquidated: -1, news: 3 }
 const ARROW = {
   1: '<svg viewBox="0 0 10 10"><path d="M5 1.500 9 8H1z"/></svg>',
   '-1': '<svg viewBox="0 0 10 10"><path d="M5 8.500 1 2h8z"/></svg>',
-  2: '<svg viewBox="0 0 10 10"><path d="M5 .500 9.500 5H7v4.500H3V5H.500z"/></svg>'
+  2: '<svg viewBox="0 0 10 10"><path d="M5 .500 9.500 5H7v4.500H3V5H.500z"/></svg>',
+  3: '<svg viewBox="0 0 10 10"><path d="M1.500 2h5.500v6H2.500a1 1 0 0 1-1-1zM7 4h1.500v3a1 1 0 0 1-1 1H7M3 3.800h2.500M3 5.300h2.500"/></svg>'
 }
-const KIND = { 1: 'rise', '-1': 'fall', 2: 'lift' }
+const KIND = { 1: 'rise', '-1': 'fall', 2: 'lift', 3: 'news' }
 
 export class Marks {
   constructor(host, chart, { face, line }) {
