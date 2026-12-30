@@ -1,4 +1,4 @@
-import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=6fc1debc'
+import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=a0ecf06e'
 
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36])
 const WHEEL = [0, 28, 9, 26, 30, 11, 7, 20, 32, 17, 5, 22, 34, 15, 3, 24, 36, 13, 1, 37, 27, 10, 25, 29, 12, 8, 19, 31, 18, 6, 21, 33, 16, 4, 23, 35, 14, 2]
@@ -7,7 +7,7 @@ const label = n => (n === 37 ? '00' : String(n))
 const green = n => n === 0 || n === 37
 const SUITS = ['♠', '♥', '♦', '♣']
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
-const card = (n, hidden) => hidden ? '<span class="card back"></span>' : `<span class="card ${n % 52 >= 13 && n % 52 < 39 ? 'red' : ''}"><b>${RANKS[n % 13]}</b><i>${SUITS[Math.floor(n % 52 / 13)]}</i></span>`
+const card = (n, hidden) => hidden ? '<span class="playing back"></span>' : `<span class="playing ${n % 52 >= 13 && n % 52 < 39 ? 'red' : ''}"><b>${RANKS[n % 13]}</b><i>${SUITS[Math.floor(n % 52 / 13)]}</i></span>`
 const total = cards => {
   let v = 0
   let a = 0
@@ -67,7 +67,7 @@ export class Casino {
       mines: `<div class="grid" id="grid">${Array.from({ length: 25 }, (_, i) => `<button type="button" class="tile" data-tile="${i}" aria-label="Tile ${i + 1}"></button>`).join('')}</div>`,
       roulette: '<div class="wheel-wrap"><canvas id="wheel" role="img" aria-label="Roulette wheel"></canvas><p class="landed" id="landed"></p></div><div class="felt" id="felt"></div>',
       blackjack: '<div class="hand" id="dealer"><p class="total" id="dealerTotal"></p><div class="cards" id="dealerCards"></div></div><p class="verdict" id="verdict"></p><div class="hand" id="player"><div class="cards" id="playerCards"></div><p class="total" id="playerTotal"></p></div>',
-      keno: `<div class="keno" id="keno">${Array.from({ length: 40 }, (_, i) => `<button type="button" class="ball" data-ball="${i + 1}">${i + 1}</button>`).join('')}</div><div class="paytable" id="paytable"></div>`,
+      keno: `<div class="keno-board" id="keno">${Array.from({ length: 40 }, (_, i) => `<button type="button" class="ball" data-ball="${i + 1}">${i + 1}</button>`).join('')}</div><div class="paytable" id="paytable"></div>`,
       wheel: '<div class="spinner"><canvas id="spinner" role="img" aria-label="Wheel"></canvas><span class="pointer"></span><p class="landed" id="wheelHit"></p></div><div class="legend" id="legend"></div>'
     }[game]
     this.$('options').innerHTML = {
