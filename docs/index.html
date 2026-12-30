@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=c3c78259">
+<link rel="stylesheet" href="app.css?v=9b60ee5f">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -174,7 +174,7 @@
         <div><dt>Sell</dt><dd>Turn shares you own back into cash.</dd></div>
         <div><dt>Short</dt><dd>Bet that a price will drop.</dd></div>
         <div><dt>Cover</dt><dd>Close your short.</dd></div>
-        <div><dt>Bailout</dt><dd>If your portfolio drops under ₪10, Misty Conglomerate gives you shares to bring you back to ₪50.</dd></div>
+        <div><dt>Bailout</dt><dd>If your portfolio drops under ₪10, Misty Conglomerate gives you shares to bring you back to ₪50. You can get one bailout a day.</dd></div>
       </dl>
 
       <h2>Orders at a price</h2>
@@ -207,7 +207,7 @@
 
       <h2>Loans</h2>
       <p>Open someone's portfolio and pick Lend money. Set the amount, the interest and a due date. If they accept, the cash moves to them, and they owe back the amount plus interest.</p>
-      <p>The borrower can repay early whenever they have the cash free. The lender can call the loan in at any time, and it's collected automatically on the due date. A collected loan takes the full amount owed even if the borrower doesn't have it, which leaves them in debt. Someone in debt can't buy or bet until their cash is back above zero.</p>
+      <p>The borrower can repay early whenever they have the cash free. The lender can call the loan in at any time, and it's collected automatically on the due date. Collecting takes whatever free cash the borrower has. Anything still owed stays as an overdue debt and is taken automatically from any money they get later. While a loan is overdue, the borrower can't take new loans or bailouts.</p>
 
       <h2>Private deals</h2>
       <p>Money transfers, share deals and loans are public, and anyone can see them on your portfolio. To keep one between the two of you, tick Keep private before you send it. That costs 5% of what you send, paid to the house, so bigger deals cost more to hide. Private deals stay off Shatteredgram and the charts.</p>
@@ -298,6 +298,6 @@
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=c3c78259"></script>
+<script type="module" src="app.js?v=9b60ee5f"></script>
 </body>
 </html>
