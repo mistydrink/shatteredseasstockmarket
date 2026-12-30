@@ -1,8 +1,20 @@
-import { PLINKO as PAYS } from './plinko.js?v=941827e3'
+import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=17aafaa8'
 
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36])
-const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
-const NAMES = { plinko: 'Plinko', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', roulette: 'Roulette' }
+const WHEEL = [0, 28, 9, 26, 30, 11, 7, 20, 32, 17, 5, 22, 34, 15, 3, 24, 36, 13, 1, 37, 27, 10, 25, 29, 12, 8, 19, 31, 18, 6, 21, 33, 16, 4, 23, 35, 14, 2]
+const NAMES = { plinko: 'Plinko', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', roulette: 'Roulette', blackjack: 'Blackjack', keno: 'Keno', wheel: 'Wheel' }
+const label = n => (n === 37 ? '00' : String(n))
+const green = n => n === 0 || n === 37
+const SUITS = ['♠', '♥', '♦', '♣']
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+const card = (n, hidden) => hidden ? '<span class="card back"></span>' : `<span class="card ${n % 52 >= 13 && n % 52 < 39 ? 'red' : ''}"><b>${RANKS[n % 13]}</b><i>${SUITS[Math.floor(n % 52 / 13)]}</i></span>`
+const total = cards => {
+  let v = 0
+  let a = 0
+  for (const c of cards) { const r = c % 13; v += r === 0 ? 11 : Math.min(10, r + 1); if (!r) a++ }
+  while (v > 21 && a) { v -= 10; a-- }
+  return v
+}
 const GEM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 6-9 12L3 9z" fill="#00d26a"/><path d="M3 9h18M7 3l2 6 3 12 3-12 2-6M9 9l3-6 3 6" fill="none" stroke="#04612f" stroke-width="1.2" stroke-linejoin="round"/></svg>'
 const BOMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="14" r="7" fill="#ff4d4d"/><path d="M15 8l3-3M18 5l1.500-1.500M19 7h2M17 3V1" stroke="#ffd60a" stroke-width="1.800" stroke-linecap="round"/><circle cx="8.500" cy="11.500" r="2" fill="#ffb3b3"/></svg>'
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -21,6 +33,9 @@ export class Casino {
     this.over = true
     this.limbo = 200
     this.mineCount = 3
+    this.picks = new Set()
+    this.wheelRisk = 'medium'
+    this.spinAt = 0
     this.chips = new Map()
     this.history = []
     this.feedTab = 'all'
@@ -50,14 +65,20 @@ export class Casino {
       dice: '<p class="big" id="roll">50.00</p><div class="track" id="track"><div class="fill" id="fill"></div><span class="puck" id="puck"></span><input type="range" id="slide" min="2" max="98" step="1" aria-label="Target"></div><div class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>',
       limbo: '<p class="big" id="limboShown">1.00×</p><div class="hits" id="hits"></div>',
       mines: `<div class="grid" id="grid">${Array.from({ length: 25 }, (_, i) => `<button type="button" class="tile" data-tile="${i}" aria-label="Tile ${i + 1}"></button>`).join('')}</div>`,
-      roulette: '<div class="wheel-wrap"><canvas id="wheel" role="img" aria-label="Roulette wheel"></canvas><p class="landed" id="landed"></p></div><div class="felt" id="felt"></div>'
+      roulette: '<div class="wheel-wrap"><canvas id="wheel" role="img" aria-label="Roulette wheel"></canvas><p class="landed" id="landed"></p></div><div class="felt" id="felt"></div>',
+      blackjack: '<div class="hand" id="dealer"><p class="total" id="dealerTotal"></p><div class="cards" id="dealerCards"></div></div><p class="verdict" id="verdict"></p><div class="hand" id="player"><div class="cards" id="playerCards"></div><p class="total" id="playerTotal"></p></div>',
+      keno: `<div class="keno" id="keno">${Array.from({ length: 40 }, (_, i) => `<button type="button" class="ball" data-ball="${i + 1}">${i + 1}</button>`).join('')}</div><div class="paytable" id="paytable"></div>`,
+      wheel: '<div class="spinner"><canvas id="spinner" role="img" aria-label="Wheel"></canvas><span class="pointer"></span><p class="landed" id="wheelHit"></p></div><div class="legend" id="legend"></div>'
     }[game]
     this.$('options').innerHTML = {
       plinko: '<label>Risk</label><div class="segments" id="risk"></div><label for="rows">Rows</label><input type="range" id="rows" min="8" max="16" step="1"><p class="value" id="rowsShown"></p>',
       dice: '<label>Roll</label><div class="segments" id="side"></div><div class="pair"><div><label for="diceTarget">Target</label><input id="diceTarget" inputmode="decimal"></div><div><label>Payout</label><p class="value" id="diceMult"></p></div></div><label>Win chance</label><p class="value" id="diceChance"></p>',
       limbo: '<label for="limboTarget">Target</label><input id="limboTarget" inputmode="decimal"><label>Win chance</label><p class="value" id="limboChance"></p>',
       mines: '<label for="mineCount">Mines</label><input type="range" id="mineCount" min="1" max="24" step="1"><p class="value" id="minesShown"></p><div class="pair" id="minePay"><div><label>Now</label><p class="value" id="mineNow"></p></div><div><label>Next tile</label><p class="value" id="mineNext"></p></div></div>',
-      roulette: '<label>Chips down</label><p class="value" id="chipsDown"></p><div class="pair"><button type="button" class="plain" id="undo">Undo</button><button type="button" class="plain" id="clear">Clear</button></div>'
+      roulette: '<label>Chips down</label><p class="value" id="chipsDown"></p><div class="pair"><button type="button" class="plain" id="undo">Undo</button><button type="button" class="plain" id="clear">Clear</button></div>',
+      blackjack: '<div class="moves"><button type="button" class="plain" data-move="hit">Hit</button><button type="button" class="plain" data-move="stand">Stand</button><button type="button" class="plain" data-move="double">Double</button></div>',
+      keno: '<label>Picked</label><p class="value" id="picked"></p><div class="pair"><button type="button" class="plain" id="auto">Auto pick</button><button type="button" class="plain" id="unpick">Clear</button></div>',
+      wheel: '<label>Risk</label><div class="segments" id="wheelRisk"></div>'
     }[game]
     if (game === 'plinko') {
       this.$('rows').value = this.rows
@@ -73,6 +94,8 @@ export class Casino {
       this.felt()
       new ResizeObserver(() => this.wheel()).observe(this.$('stage'))
     }
+    if (game === 'wheel') new ResizeObserver(() => this.spinner()).observe(this.$('stage'))
+    if (game === 'blackjack') this.deal(this.ctx.data()?.book?.blackjack, null)
     this.render()
   }
 
@@ -87,6 +110,9 @@ export class Casino {
     this.$('houseCash').textContent = this.ctx.cash(data.house)
     html(this.$('casinoSwitch'), admin ? `<button type="button" class="switch" role="switch" aria-label="Casino open" aria-checked="${data.casino.open}"></button><span>${data.casino.open ? 'Casino open' : 'Casino closed'}</span>` : '')
     const mines = data.book?.mines
+    const bj = data.book?.blackjack
+    const edge = data.casino.edge
+    this.$('edge').value = (edge / 100).toString()
     if (this.game === 'plinko') {
       this.ctx.segments(this.$('risk'), [['Low', 'low'], ['Medium', 'medium'], ['High', 'high']], this.risk, risk => { this.risk = risk; this.render(); this.board() })
       this.$('rowsShown').textContent = this.rows
@@ -94,13 +120,28 @@ export class Casino {
     if (this.game === 'dice') {
       this.ctx.segments(this.$('side'), [['Over', 'over'], ['Under', 'under']], this.over ? 'over' : 'under', side => { this.over = side === 'over'; this.render() })
       const chance = this.over ? 10000 - this.target : this.target
-      this.$('diceMult').textContent = multText(Math.floor(99000000 / chance))
+      this.$('diceMult').textContent = multText(diceMult(chance, edge))
       this.$('diceChance').textContent = (chance / 100).toFixed(2) + '%'
       const fill = this.$('fill')
       fill.style.setProperty('--at', this.target / 100 + '%')
       fill.classList.toggle('under', !this.over)
     }
-    if (this.game === 'limbo') this.$('limboChance').textContent = (99 / (this.limbo / 100)).toFixed(2) + '%'
+    if (this.game === 'limbo') this.$('limboChance').textContent = limboChance(this.limbo, edge).toFixed(2) + '%'
+    if (this.game === 'blackjack') {
+      for (const move of this.$('options').querySelectorAll('[data-move]')) move.disabled = !bj || this.dealing || (move.dataset.move === 'double' && bj.p.length !== 2)
+    }
+    if (this.game === 'keno') {
+      this.$('picked').textContent = `${this.picks.size} of 10`
+      for (const ball of this.$('keno').children) ball.classList.toggle('on', this.picks.has(Number(ball.dataset.ball)))
+      const table = this.picks.size ? kenoTable(this.picks.size, edge) : []
+      html(this.$('paytable'), table.map((m, k) => `<span data-hits="${k}"><b>${m ? multText(m * 100) : '0×'}</b><small>${k} hit${k === 1 ? '' : 's'}</small></span>`).join(''))
+    }
+    if (this.game === 'wheel') {
+      this.ctx.segments(this.$('wheelRisk'), [['Low', 'low'], ['Medium', 'medium'], ['High', 'high']], this.wheelRisk, risk => { this.wheelRisk = risk; this.render(); this.spinner() })
+      const segs = wheelSegments(this.wheelRisk, edge)
+      const kinds = [...new Set(segs)].sort((a, b) => a - b)
+      html(this.$('legend'), kinds.map(m => `<span style="--seg:${segColor(m)}"><b>${multText(m * 100)}</b><small>${Math.round(segs.filter(x => x === m).length / WHEEL_SIZE * 100)}%</small></span>`).join(''))
+    }
     if (this.game === 'mines') {
       this.$('minesShown').textContent = mines ? mines.mines : this.mineCount
       this.$('mineCount').disabled = Boolean(mines)
@@ -132,10 +173,10 @@ export class Casino {
     } else {
       play.hidden = false
       play.className = 'primary play' + (mines && this.game === 'mines' ? ' cash' : '')
-      play.textContent = this.game === 'mines' && mines
+      play.textContent = this.game === 'blackjack' ? (bj ? 'In play' : 'Deal') : this.game === 'mines' && mines
         ? `Cash out ${this.ctx.cash(Math.floor(mines.bet * mines.mult / 10000))}`
         : { roulette: 'Spin', plinko: 'Drop' }[this.game] ?? 'Bet'
-      play.disabled = (busy && this.game !== 'plinko') || !data.casino.open || (this.game === 'mines' && mines && !mines.open.length)
+      play.disabled = (busy && this.game !== 'plinko') || !data.casino.open || (this.game === 'mines' && mines && !mines.open.length) || (this.game === 'blackjack' && Boolean(bj)) || (this.game === 'keno' && !this.picks.size)
     }
     this.feed()
   }
@@ -156,6 +197,19 @@ export class Casino {
         const now = this.ctx.parse(this.$('bet').value)
         const next = step === 'half' ? Math.max(1, Math.floor(now / 2)) : step === 'double' ? now * 2 : Math.floor(Math.max(0, this.ctx.data().book.free) / 100)
         this.$('bet').value = (next / 100).toFixed(2)
+      }
+      const move = e.target.closest('[data-move]')?.dataset.move
+      if (move) this.move(move)
+      if (e.target.id === 'auto') {
+        const pool = Array.from({ length: 40 }, (_, i) => i + 1).filter(n => !this.picks.has(n))
+        while (this.picks.size < 10) this.picks.add(pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+        this.clearDraw()
+        this.render()
+      }
+      if (e.target.id === 'unpick') { this.picks.clear(); this.clearDraw(); this.render() }
+      if (e.target.id === 'setEdge') {
+        const edge = Math.round(Number(this.$('edge').value) * 100)
+        this.ctx.send(e.target, 'edge', { edge }, `House edge is now ${(edge / 100).toFixed(2)}%`)
       }
       if (e.target.id === 'undo') { const keys = [...this.chips.keys()]; if (keys.length) this.chips.delete(keys.at(-1)); this.render() }
       if (e.target.id === 'clear') { this.chips.clear(); this.render() }
@@ -180,6 +234,15 @@ export class Casino {
       this.render()
     })
     this.$('stage').addEventListener('click', e => {
+      const ball = e.target.closest('.ball')
+      if (ball && !this.drawing) {
+        const n = Number(ball.dataset.ball)
+        if (this.picks.has(n)) this.picks.delete(n)
+        else if (this.picks.size < 10) this.picks.add(n)
+        this.clearDraw()
+        this.render()
+        return
+      }
       const tile = e.target.closest('.tile')
       if (tile && this.ctx.data().book?.mines && !tile.classList.contains('gem')) return this.pick(tile)
       const spot = e.target.closest('[data-key]')
@@ -205,7 +268,7 @@ export class Casino {
   async call(action, body, hold = 0) {
     try {
       const result = await this.ctx.api(action, body)
-      this.held += Math.max(0, hold && result.result ? result.result.pay : 0)
+      this.held += hold ? Math.max(0, Number(result.result?.pay) || 0) : 0
       this.ctx.apply(result)
       return result.result
     } catch (error) {
@@ -239,6 +302,19 @@ export class Casino {
         const out = await this.call('limbo', { bet: amount, target: this.limbo }, true)
         if (out) await this.count(out)
       }
+      if (this.game === 'keno') {
+        const out = await this.call('keno', { bet: amount, picks: [...this.picks] }, true)
+        if (out) await this.draw(out)
+      }
+      if (this.game === 'wheel') {
+        const out = await this.call('wheel', { bet: amount, risk: this.wheelRisk }, true)
+        if (out) await this.turn(out)
+      }
+      if (this.game === 'blackjack') {
+        this.shown = null
+        const out = await this.call('deal', { bet: amount }, true)
+        if (out) await this.deal(this.ctx.data().book.blackjack, out.outcome ? out : null)
+      }
       if (this.game === 'mines') {
         for (const tile of this.$('grid').children) tile.className = 'tile'
         await this.call('mines', { bet: amount, mines: this.mineCount })
@@ -255,6 +331,148 @@ export class Casino {
       delete play.dataset.busy
       this.render()
     }
+  }
+
+  async move(kind) {
+    if (this.dealing) return
+    this.dealing = true
+    this.render()
+    const out = await this.call(kind, {}, true)
+    this.dealing = false
+    if (out) await this.deal(this.ctx.data().book.blackjack, out.outcome ? out : null)
+    this.render()
+  }
+
+  async deal(live, done) {
+    if (this.game !== 'blackjack') return
+    this.queue = (this.queue ?? Promise.resolve()).then(() => this.show(live, done))
+    return this.queue
+  }
+
+  async show(live, done) {
+    const p = done?.p ?? live?.p ?? []
+    const d = done?.d ?? live?.d ?? []
+    const before = this.shown ?? { p: 0, d: 0 }
+    const box = { p: this.$('playerCards'), d: this.$('dealerCards') }
+    if (!done && !live) {
+      box.p.innerHTML = box.d.innerHTML = ''
+      this.$('playerTotal').textContent = this.$('dealerTotal').textContent = ''
+      this.shown = null
+      return
+    }
+    this.dealing = true
+    if (before.p > p.length || !this.shown) { box.p.innerHTML = ''; box.d.innerHTML = ''; before.p = 0; before.d = 0 }
+    if (!done) this.$('verdict').textContent = ''
+    box.d.querySelector('.back')?.remove()
+    const order = []
+    for (let i = before.p; i < p.length; i++) order.push(['p', p[i]])
+    for (let i = before.d; i < d.length; i++) order.push(['d', d[i]])
+    if (before.p === 0 && before.d === 0 && p.length >= 2) {
+      order.length = 0
+      order.push(['p', p[0]], ['d', d[0]], ['p', p[1]])
+      for (let i = 2; i < p.length; i++) order.push(['p', p[i]])
+      if (done) for (let i = 1; i < d.length; i++) order.push(['d', d[i]])
+    }
+    for (const [side, n] of order) {
+      box[side].insertAdjacentHTML('beforeend', card(n))
+      await wait(220)
+    }
+    if (!done) box.d.insertAdjacentHTML('beforeend', card(0, true))
+    this.$('playerTotal').textContent = total(p)
+    this.$('dealerTotal').textContent = done ? total(d) : total(d.slice(0, 1))
+    this.shown = done ? null : { p: p.length, d: d.length }
+    this.dealing = false
+    if (done) {
+      const word = { blackjack: 'Blackjack', win: 'You win', push: 'Push', lose: 'Dealer wins', bust: 'Bust' }[done.outcome]
+      const verdict = this.$('verdict')
+      verdict.textContent = word
+      verdict.className = 'verdict show ' + (done.pay > 0 && done.outcome !== 'push' ? 'win' : done.outcome === 'push' ? '' : 'lose')
+      this.land(done.pay, done.mult)
+    }
+    this.render()
+  }
+
+  clearDraw() {
+    for (const ball of this.$('keno')?.children ?? []) ball.classList.remove('drawn', 'hit')
+    for (const cell of this.$('paytable')?.children ?? []) cell.classList.remove('hit')
+  }
+
+  async draw(out) {
+    this.drawing = true
+    this.clearDraw()
+    for (const n of out.drawn) {
+      const ball = this.$('keno').children[n - 1]
+      ball.classList.add(this.picks.has(n) ? 'hit' : 'drawn')
+      await wait(110)
+    }
+    this.$('paytable').children[out.hits]?.classList.add('hit')
+    this.drawing = false
+    this.land(out.pay, out.mult)
+  }
+
+  spinner() {
+    const canvas = this.$('spinner')
+    if (!canvas) return
+    const size = Math.min(canvas.parentElement.clientWidth, 380)
+    if (size < 40) return
+    const dpr = devicePixelRatio || 1
+    canvas.style.width = canvas.style.height = size + 'px'
+    canvas.width = canvas.height = Math.round(size * dpr)
+    this.spinSize = { size, dpr }
+    this.paintSpinner(this.spinAt)
+  }
+
+  paintSpinner(angle) {
+    const canvas = this.$('spinner')
+    if (!canvas || !this.spinSize) return
+    const { size, dpr } = this.spinSize
+    const segs = wheelSegments(this.wheelRisk, this.ctx.data().casino.edge)
+    const ctx = canvas.getContext('2d')
+    const r = size / 2
+    const slice = Math.PI * 2 / WHEEL_SIZE
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, size, size)
+    ctx.translate(r, r)
+    segs.forEach((m, i) => {
+      const a = angle + i * slice - Math.PI / 2 - slice / 2
+      ctx.fillStyle = segColor(m)
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.arc(0, 0, r - 2, a + .012, a + slice - .012)
+      ctx.fill()
+    })
+    ctx.fillStyle = '#13262f'
+    ctx.beginPath()
+    ctx.arc(0, 0, r * .78, 0, 7)
+    ctx.fill()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+  }
+
+  async turn(out) {
+    this.spinning = true
+    const hit = this.$('wheelHit')
+    hit.className = 'landed'
+    const slice = Math.PI * 2 / WHEEL_SIZE
+    const from = this.spinAt
+    const target = from + (still.matches ? 0 : 5) * Math.PI * 2 + ((-(out.index * slice) - from) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2)
+    const start = performance.now()
+    const span = still.matches ? 1 : 2600
+    await new Promise(done => {
+      const tick = time => {
+        const k = Math.min(1, (time - start) / span)
+        this.spinAt = from + (target - from) * (1 - (1 - k) ** 4)
+        this.paintSpinner(this.spinAt)
+        if (k < 1) requestAnimationFrame(tick)
+        else done()
+      }
+      requestAnimationFrame(tick)
+    })
+    this.spinAt = target % (Math.PI * 2)
+    hit.textContent = multText(out.mult)
+    hit.style.background = segColor(out.mult / 100)
+    hit.className = 'landed show'
+    this.spinning = false
+    this.land(out.pay, out.mult)
   }
 
   land(pay, mult) {
@@ -399,7 +617,7 @@ export class Casino {
         ctx.fill()
       }
     }
-    const table = PAYS[this.risk][n]
+    const table = plinkoTable(this.risk, n, this.ctx.data().casino.edge)
     const now = performance.now()
     ctx.font = `700 ${Math.max(9, Math.min(13, gap * .32))}px Inter, -apple-system, sans-serif`
     ctx.textAlign = 'center'
@@ -467,7 +685,7 @@ export class Casino {
       const n = col * 3 + row
       numbers.push(spot(`straight:${n}`, n, RED.has(n) ? 'red' : 'black'))
     }
-    this.$('felt').innerHTML = `<div class="nums">${spot('straight:0', 0, 'zero')}${numbers.join('')}${[3, 2, 1].map(c => spot(`column:${c}`, '2:1', 'col')).join('')}</div>
+    this.$('felt').innerHTML = `<div class="nums">${`<div class="zeros">${spot('straight:0', 0, 'zero')}${spot('straight:37', '00', 'zero')}</div>`}${numbers.join('')}${[3, 2, 1].map(c => spot(`column:${c}`, '2:1', 'col')).join('')}</div>
       <div class="dozens">${spot('dozen:1', '1 to 12')}${spot('dozen:2', '13 to 24')}${spot('dozen:3', '25 to 36')}</div>
       <div class="outside">${spot('low', '1 to 18')}${spot('even', 'Even')}${spot('red', '<i class="diamond red"></i>', 'pick')}${spot('black', '<i class="diamond black"></i>', 'pick')}${spot('odd', 'Odd')}${spot('high', '19 to 36')}</div>`
     for (const el of this.$('felt').querySelectorAll('[data-key="red"], [data-key="black"]')) el.setAttribute('aria-label', el.dataset.key === 'red' ? 'Red' : 'Black')
@@ -491,7 +709,7 @@ export class Casino {
     if (size < 40) return
     const ctx = canvas.getContext('2d')
     const r = size / 2
-    const slice = Math.PI * 2 / 37
+    const slice = Math.PI * 2 / 38
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, size, size)
     ctx.translate(r, r)
@@ -501,7 +719,7 @@ export class Casino {
     ctx.fill()
     WHEEL.forEach((n, i) => {
       const a = angle + i * slice - Math.PI / 2 - slice / 2
-      ctx.fillStyle = n === 0 ? '#11a85a' : RED.has(n) ? '#d8323a' : '#1d1d22'
+      ctx.fillStyle = green(n) ? '#11a85a' : RED.has(n) ? '#d8323a' : '#1d1d22'
       ctx.beginPath()
       ctx.moveTo(0, 0)
       ctx.arc(0, 0, r * .9, a, a + slice)
@@ -514,7 +732,7 @@ export class Casino {
       ctx.textBaseline = 'middle'
       ctx.translate(r * .8, 0)
       ctx.rotate(Math.PI / 2)
-      ctx.fillText(n, 0, 0)
+      ctx.fillText(label(n), 0, 0)
       ctx.restore()
     })
     ctx.fillStyle = '#2a1b0f'
@@ -537,7 +755,7 @@ export class Casino {
   async spin(out) {
     this.spinning = true
     this.$('landed').textContent = ''
-    const slice = Math.PI * 2 / 37
+    const slice = Math.PI * 2 / 38
     const index = WHEEL.indexOf(out.number)
     const from = this.angle
     const turns = still.matches ? 0 : 4
@@ -559,14 +777,16 @@ export class Casino {
     })
     this.angle = target % (Math.PI * 2)
     const landed = this.$('landed')
-    landed.textContent = out.number
-    landed.className = 'landed show ' + (out.number === 0 ? 'zero' : RED.has(out.number) ? 'red' : 'black')
+    landed.textContent = label(out.number)
+    landed.className = 'landed show ' + (green(out.number) ? 'zero' : RED.has(out.number) ? 'red' : 'black')
     for (const spot of this.$('felt').querySelectorAll('.spot')) spot.classList.toggle('won', spot.dataset.key === `straight:${out.number}`)
     this.spinning = false
     this.land(out.pay, out.mult)
-    if (out.pay) this.ctx.say(`${out.number} — you won ${this.ctx.cash(out.pay)}`)
+    if (out.pay) this.ctx.say(`${label(out.number)} — you won ${this.ctx.cash(out.pay)}`)
   }
 }
+
+const segColor = m => (m === 0 ? '#2c4a5a' : m < 150 ? '#5d7f93' : m < 200 ? '#00d26a' : m < 400 ? '#ffd60a' : m < 1000 ? '#ff9f3d' : '#ff4d6d')
 
 const SLOT = { cold: '#5d7f93', warm: '#00d26a', hot: '#ffd60a', fire: '#ff6b3d' }
 
