@@ -98,3 +98,17 @@ test('big trades, theses and posts show up on shatteredgram', () => {
   assert.throws(() => post(s, 'b', { text: '' }, 20000, m => { throw new Error(m) }), /Write something/)
   assert.equal(s.posts.at(-1).image, true)
 })
+
+test('a misty spike is cleared and its history filled in', () => {
+  const t0 = Date.UTC(2026, 11, 15)
+  const s = create(['a', 'b'], t0, 'x')
+  const misty = s.stocks.misty
+  misty.hist = [[t0, 1000], ...Array.from({ length: 60 }, (_, i) => [t0 + 1000 * (i + 1), 1000 + i * 1000]), ...[3454245, 38803413].map((p, i) => [t0 + 70000 + i, p]), [t0 + 80000, 64500]]
+  misty.price = 64500
+  s.smoothed = 1
+  migrate(s)
+  assert.ok(Math.max(...misty.hist.map(p => p[1])) < 100000)
+  assert.ok(misty.hist[0][0] < Date.UTC(2023, 1, 1))
+  assert.equal(misty.hist.at(-1)[1], 64500)
+  assert.equal(migrate(s), false)
+})
