@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=17aafaa8">
+<link rel="stylesheet" href="app.css?v=6fc1debc">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -42,6 +42,7 @@
     <nav class="segments pages" id="pages" aria-label="Pages">
       <a href="#market">Trade</a>
       <a href="#portfolios">Portfolios</a>
+      <a href="#gram">Shatteredgram</a>
       <a href="#guide">Guide</a>
     </nav>
     <div class="market" id="market"></div>
@@ -89,6 +90,7 @@
       <div class="deals" id="deals" hidden>
         <button type="button" class="plain" id="giveMoney">Send money</button>
         <button type="button" class="plain" id="giveShares">Offer shares</button>
+        <button type="button" class="plain" id="giveLoan">Lend money</button>
       </div>
       <div class="segments" id="tabs" role="group" aria-label="Portfolio details"></div>
       <div class="book" id="book" tabindex="0" role="region" aria-label="Portfolio table"></div>
@@ -114,10 +116,23 @@
     </section>
   </main>
 
+  <main class="page gram-page" id="gramPage" hidden>
+    <div class="gram">
+      <form class="compose" id="compose">
+        <div class="compose-row"><span id="composeFace"></span><textarea id="caption" maxlength="400" rows="2" aria-label="Post"></textarea></div>
+        <div class="preview" id="previewBox" hidden><img id="preview" alt=""><button type="button" class="x" id="unattach" aria-label="Remove photo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
+        <div class="compose-bar"><input type="file" id="shot" accept="image/*" hidden><button type="button" class="attach" id="attach" aria-label="Add photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg></button><button class="primary" type="submit" id="postGo">Post</button></div>
+      </form>
+      <div class="feed" id="gramFeed"></div>
+    </div>
+  </main>
+
   <main class="page guide-page" id="guidePage" hidden>
     <article class="guide">
       <h1>How the market works</h1>
       <p>Every stock belongs to someone in the RP. Their price climbs when they matter more in the story and falls when they take losses. Buying and selling never moves a price.</p>
+
+      <p>When a price changes it slides to the new number over about 12 seconds, so orders at a price can fill along the way.</p>
 
       <h2>Buying and shorting</h2>
       <p>Buying is a bet that a price will go up. Shorting is a bet that it will go down.</p>
@@ -177,6 +192,13 @@
       <h2>Sending money and shares</h2>
       <p>Open someone's portfolio to send them money or offer them shares for a price you pick. They accept or decline under Offers on their own portfolio, and the shares and cash swap at once. You can only send cash you have free, not cash locked up in a short.</p>
 
+      <h2>Loans</h2>
+      <p>Open someone's portfolio and pick Lend money. Set the amount, the interest and a due date. If they accept, the cash moves to them, and they owe back the amount plus interest.</p>
+      <p>The borrower can repay early whenever they have the cash free. The lender can call the loan in at any time, and it's collected automatically on the due date. A collected loan takes the full amount owed even if the borrower doesn't have it, which leaves them in debt. Someone in debt can't buy or bet until their cash is back above zero.</p>
+
+      <h2>Shatteredgram</h2>
+      <p>Shatteredgram is the feed. Post a message or a photo, and see big wins, big trades, share deals, loans and every thesis as they happen.</p>
+
       <h2>Casino</h2>
       <p>Switch to Casino at the top to play. Your cash is the same on both sides, so winnings can go straight into stocks. You can only bet cash you have free. Money sitting in stocks has to be sold first.</p>
       <p>Misty is the house. Lost bets, boosts and money taken away by the admin go to the house, and wins and money handed out come from it.</p>
@@ -210,6 +232,8 @@
     <div id="dealStock" class="field"><label for="dealPick">Stock</label><select id="dealPick"></select></div>
     <div id="dealQty" class="field"><label for="dealShares">Shares</label><input id="dealShares" inputmode="decimal" autocomplete="off"></div>
     <div class="field"><label for="dealAmount" id="dealAmountName"></label><input id="dealAmount" inputmode="decimal" autocomplete="off"></div>
+    <div id="dealRate" class="field"><label for="dealInterest">Interest %</label><input id="dealInterest" inputmode="decimal" autocomplete="off"></div>
+    <div id="dealDue" class="field"><label for="dealWhen">Due</label><input id="dealWhen" type="datetime-local"></div>
     <div id="dealNote" class="field"><label for="dealText">Note</label><input id="dealText" maxlength="80" autocomplete="off"></div>
     <button class="primary" type="submit" value="go" id="dealGo"></button>
     <button class="plain" type="submit" value="cancel" formnovalidate>Cancel</button>
@@ -230,6 +254,6 @@
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=17aafaa8"></script>
+<script type="module" src="app.js?v=6fc1debc"></script>
 </body>
 </html>
