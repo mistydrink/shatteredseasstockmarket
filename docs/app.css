@@ -874,3 +874,53 @@ td button:hover { color: var(--blue); }
 .leaderboard .segments { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .leaderboard .segments button { flex: none; white-space: nowrap; }
 .gram-tabs button, .gram-tabs a { white-space: nowrap; }
+
+.ring { display: inline-grid; place-items: center; border-radius: 50%; flex: none; }
+.ring-accent { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent); }
+.ring-gold { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px #ffd60a; }
+.ring-glow { box-shadow: 0 0 0 2px var(--accent), 0 0 18px 2px var(--accent); }
+.ring-rainbow { padding: 3px; background: conic-gradient(#ff375f, #ff9f0a, #ffd60a, #30d158, #64d2ff, #bf5af2, #ff375f); animation: spinring 6s linear infinite; }
+.ring-rainbow > .face { box-shadow: 0 0 0 2px var(--ground); animation: spinring 6s linear infinite reverse; }
+@keyframes spinring { to { transform: rotate(360deg); } }
+.profile-row .ring .face { box-shadow: none; }
+.profile-row .ring-none .face, .profile-row .ring-rainbow .face { box-shadow: 0 0 0 4px var(--ground); }
+.banner { position: relative; }
+.banner.style-mesh { background: radial-gradient(circle at 15% 30%, var(--accent), transparent 55%), radial-gradient(circle at 85% 70%, color-mix(in srgb, var(--accent) 60%, #bf5af2), transparent 50%), #0b0b0f; }
+.banner.style-stripes { background: repeating-linear-gradient(135deg, var(--accent) 0 18px, color-mix(in srgb, var(--accent) 55%, #000) 18px 36px); }
+.banner.style-solid { background: var(--accent); }
+.banner.style-waves { background: radial-gradient(120% 60% at 50% 120%, var(--accent), transparent 60%), radial-gradient(90% 50% at 20% 110%, color-mix(in srgb, var(--accent) 50%, #fff), transparent 60%), color-mix(in srgb, var(--accent) 20%, #050b14); }
+.banner img { position: absolute; inset: 0; }
+.font-serif { font-family: ui-serif, Georgia, 'Times New Roman', serif; letter-spacing: 0; }
+.font-mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing: -.02em; }
+.font-rounded { font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Arial Rounded MT Bold', sans-serif; }
+.font-wide { text-transform: uppercase; letter-spacing: .12em; font-weight: 800; }
+.profile-head .facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 16px 0; color: var(--soft); font-size: .875rem; }
+.profile-head .facts a { color: var(--accent); text-decoration: none; }
+.profile-head .facts a:hover { text-decoration: underline; }
+.profile-stats dd { color: var(--text); }
+#gramProfile .profile-actions .plain { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--raised); font-size: .8125rem; font-weight: 600; color: var(--soft); }
+.choice[aria-pressed=true] { background: var(--text); color: #111; }
+.swatch.custom { position: relative; overflow: hidden; background: conic-gradient(#ff375f, #ffd60a, #30d158, #64d2ff, #bf5af2, #ff375f); }
+.swatch.custom::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--c); }
+.swatch.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.edit-profile .pair > div { display: grid; gap: 6px; }
+.edit-profile .banner-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.edit-profile .banner-pick small { color: var(--soft); font-size: .75rem; }
+.post.is-pinned { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, var(--blue)) 70%, transparent); }
+.act.pinned { color: var(--accent, var(--blue)); }
+.act.pinned svg { fill: none; }
+.thread .say .attach { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--raised); color: var(--text); }
+.thread .say .attach svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.thread .say #dmText { flex: 1; width: 0; }
+#gramFeedView, #gramProfile { display: grid; gap: 14px; }
+#gramFeedView[hidden], #gramProfile[hidden] { display: none; }
+.compose-bar .attach svg { display: block; margin: auto; }
+.ring-rainbow { padding: 4px; }
+.ring-rainbow > .face { box-shadow: 0 0 0 2px var(--ground); }
+.profile-row .ring-rainbow { padding: 6px; }
+.profile-row .ring-rainbow .face { box-shadow: 0 0 0 3px var(--ground); }
+.profile-row .ring-accent, .profile-row .ring-gold { box-shadow: 0 0 0 4px var(--ground), 0 0 0 8px var(--ring, var(--accent)); }
+.profile-row .ring-gold { --ring: #ffd60a; }
+.profile-row .ring-glow { box-shadow: 0 0 0 4px var(--accent), 0 0 30px 6px var(--accent); }
