@@ -1,4 +1,4 @@
-import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=abe2e393'
+import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=f0a669d5'
 
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36])
 const WHEEL = [0, 28, 9, 26, 30, 11, 7, 20, 32, 17, 5, 22, 34, 15, 3, 24, 36, 13, 1, 37, 27, 10, 25, 29, 12, 8, 19, 31, 18, 6, 21, 33, 16, 4, 23, 35, 14, 2]
@@ -151,7 +151,8 @@ export class Casino {
         this.$('mineNext').textContent = multText(mines.next)
         for (const tile of this.$('grid').children) {
           const open = mines.open.includes(Number(tile.dataset.tile))
-          if (open && !tile.classList.contains('gem')) this.flip(tile, 'gem')
+          if (open && (!tile.classList.contains('gem') || tile.classList.contains('faded'))) this.flip(tile, 'gem')
+          else if (!open && tile.className !== 'tile') this.clear(tile)
         }
       }
       this.$('grid').classList.toggle('live', Boolean(mines))
@@ -316,7 +317,7 @@ export class Casino {
         if (out) await this.deal(this.ctx.data().book.blackjack, out.outcome ? out : null)
       }
       if (this.game === 'mines') {
-        for (const tile of this.$('grid').children) tile.className = 'tile'
+        for (const tile of this.$('grid').children) this.clear(tile)
         await this.call('mines', { bet: amount, mines: this.mineCount })
       }
       if (this.game === 'roulette') {
@@ -506,6 +507,11 @@ export class Casino {
     this.ctx.say(`Cashed out ${this.ctx.cash(out.pay)} at ${multText(out.mult)}`)
     if (out.mult >= 20000) this.ctx.cheer(out.mult)
     this.render()
+  }
+
+  clear(tile) {
+    tile.className = 'tile'
+    tile.innerHTML = ''
   }
 
   flip(tile, kind) {
