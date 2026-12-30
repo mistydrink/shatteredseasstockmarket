@@ -112,3 +112,19 @@ test('a misty spike is cleared and its history filled in', () => {
   assert.equal(misty.hist.at(-1)[1], 64500)
   assert.equal(migrate(s), false)
 })
+
+test('private deals cost a fee and stay between the two people', async () => {
+  const { hide, secretFee, sendMoney, offer } = await import('../lib/engine.js')
+  const s = fresh()
+  s.house = { cash: 0 }
+  sendMoney(s, 'a', { to: 'b', amount: 100000, secret: true }, 1)
+  assert.equal(secretFee(100000), 10000)
+  assert.equal(s.users.a.cash, 1000000 - 100000 - 10000)
+  assert.equal(s.house.cash, 10000)
+  assert.ok(s.users.a.log.every(e => e.secret))
+  lend(s, 'a', { to: 'b', amount: 200000, rate: 0, due: 864e5, secret: true }, 2)
+  answer(s, 'b', { id: s.offerId, accept: true }, 3)
+  assert.equal(s.loans[0].secret, true)
+  assert.ok(!(s.posts ?? []).some(p => p.kind === 'loan'))
+  assert.throws(() => sendMoney(s, 'b', { to: 'a', amount: s.users.b.cash, secret: true }, 4), /private/)
+})
