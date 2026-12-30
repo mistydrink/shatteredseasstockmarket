@@ -160,3 +160,9 @@ test('posts with pictures are stored and served separately', async t => {
   const admin = await (await call('dice', { bet: 1000000, target: 200, over: true }, as('admin'))).json()
   if (admin.result.pay > 1000000) assert.equal(admin.posts.at(-1).kind, 'win')
 })
+
+test('the admin can lift a trade tax', async t => {
+  const { call, as } = await boot(t)
+  assert.equal((await call('untax', { who: ['kah'] }, as('admin'))).status, 200)
+  assert.equal((await call('untax', { who: ['kah'] }, as('jaco'))).status, 403)
+})
