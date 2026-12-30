@@ -1,11 +1,11 @@
-import { Chart } from './chart.js?v=c3c78259'
-import { API } from './config.js?v=c3c78259'
-import { Marks } from './marks.js?v=c3c78259'
-import { Tools } from './tools.js?v=c3c78259'
-import { Casino } from './casino.js?v=c3c78259'
-import { photo, shrink } from './picture.js?v=c3c78259'
-import { Gram } from './gram.js?v=c3c78259'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=c3c78259'
+import { Chart } from './chart.js?v=9b60ee5f'
+import { API } from './config.js?v=9b60ee5f'
+import { Marks } from './marks.js?v=9b60ee5f'
+import { Tools } from './tools.js?v=9b60ee5f'
+import { Casino } from './casino.js?v=9b60ee5f'
+import { photo, shrink } from './picture.js?v=9b60ee5f'
+import { Gram } from './gram.js?v=9b60ee5f'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=9b60ee5f'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -439,7 +439,7 @@ function loans(person) {
     const button = loan.borrower === data.me.id
       ? `<button type="button" class="pill go" data-repay="${loan.id}">Repay</button>`
       : loan.lender === data.me.id ? `<button type="button" class="pill" data-call="${loan.id}">Call in</button>` : ''
-    return `<tr><td>${esc(nameOf(loan.lender))}${loan.secret ? LOCK : ''}</td><td class="l">${esc(nameOf(loan.borrower))}</td><td>${cash(loan.principal)}</td><td>${cash(loan.owed)}</td><td class="wide">${when(loan.due)}</td><td class="acts">${button}</td></tr>`
+    return `<tr><td>${esc(nameOf(loan.lender))}${loan.secret ? LOCK : ''}</td><td class="l">${esc(nameOf(loan.borrower))}</td><td>${cash(loan.principal)}</td><td>${cash(loan.owed)}</td><td class="wide">${loan.defaulted ? '<span class="down">Overdue</span>' : when(loan.due)}</td><td class="acts">${button}</td></tr>`
   }))
 }
 
