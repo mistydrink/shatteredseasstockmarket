@@ -189,3 +189,19 @@ test('rollback restores everyone to how they stood before a cutoff', async () =>
   assert.deepEqual(s.users.a.tax, { rate: 2000, left: 100 })
   assert.equal(s.stocks.tonk.price, 1000)
 })
+
+test('a full reset puts everyone back to the start', async () => {
+  const { resetAll } = await import('../lib/rollback.js')
+  const s = create(['a', 'b'], 0, 'x')
+  s.users.a.cash = 9e15
+  trade(s, 'b', { side: 'buy', stock: 'tonk', qty: 100, price: s.stocks.tonk.price }, 5)
+  s.stocks.kah.price = 99999999
+  s.stocks.misty.price = 64500
+  resetAll(s, { cutoff: 3, cash: 1000000, price: 1000, keep: ['misty'], tax: { rate: 2000, trades: 100, who: ['a'] } }, 10)
+  assert.equal(s.users.a.cash, 1000000)
+  assert.deepEqual(s.users.b.pos, {})
+  assert.equal(s.stocks.kah.price, 1000)
+  assert.equal(s.stocks.misty.price, 64500)
+  assert.deepEqual(s.users.a.tax, { rate: 2000, left: 100 })
+  assert.equal(s.users.b.tax, undefined)
+})
