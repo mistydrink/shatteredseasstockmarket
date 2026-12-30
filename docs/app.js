@@ -1,8 +1,9 @@
-import { Chart } from './chart.js?v=0ff2095b'
-import { API } from './config.js?v=0ff2095b'
-import { Marks } from './marks.js?v=0ff2095b'
-import { shrink } from './picture.js?v=0ff2095b'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=0ff2095b'
+import { Chart } from './chart.js?v=562498a9'
+import { API } from './config.js?v=562498a9'
+import { Marks } from './marks.js?v=562498a9'
+import { Tools } from './tools.js?v=562498a9'
+import { shrink } from './picture.js?v=562498a9'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=562498a9'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -19,12 +20,14 @@ const RANGES = [['1H', 36e5], ['6H', 216e5], ['1D', 864e5], ['1W', 6048e5], ['Al
 const STYLES = [['Line', 'line'], ['Candles', 'candles']]
 const SIDES = [['Buy', 'buy'], ['Sell', 'sell'], ['Short', 'short'], ['Cover', 'cover']]
 const TINTS = ['#ffd60a', '#64d2ff', '#ff9f6b', '#b6e36b', '#ff8fa3', '#7ee0c0', '#f2c38b', '#8fb8ff', '#e6a0e8', '#f5f5f7']
-const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout' }
+const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed' }
+const KIND = { buy: 'rise', cover: 'rise', bailout: 'rise', boost: 'lift', sell: 'fall', short: 'fall', liquidated: 'fall' }
 
-const ui = { stock: 'kah', side: 'buy', tab: 'holdings', person: null, range: 0, style: 'line' }
+const ui = { stock: 'kah', side: 'buy', when: 'now', tool: 'move', chat: false, tab: 'holdings', person: null, range: 0, style: 'line' }
 let data = null
 let chart = null
 let marks = null
+let tools = null
 let timer = null
 let round = 0
 
@@ -57,8 +60,11 @@ const PAGES = { market: 'Market', portfolios: 'Portfolios', guide: 'Guide' }
 const page = () => (Object.hasOwn(PAGES, location.hash.slice(1)) ? location.hash.slice(1) : 'market')
 const pictures = new Map()
 const tint = (list, id) => TINTS[list.findIndex(item => item.id === id) % TINTS.length]
-const face = player => `<span class="face" style="--face:${tint(data.players, player.id)}" aria-hidden="true">${player.picture && pictures.has(player.id) ? `<img src="${pictures.get(player.id).url}" alt="">` : player.name.slice(0, 2)}</span>`
-const faceOf = id => face(data.players.find(player => player.id === id))
+const face = player => `<span class="face" style="--face:${tint(data.players, player.id) ?? '#0a84ff'}" aria-hidden="true">${player.picture && pictures.has(player.id) ? `<img src="${pictures.get(player.id).url}" alt="">` : player.name.slice(0, 2)}</span>`
+const faceOf = id => face(data.players.find(player => player.id === id) ?? { id, name: 'Admin', picture: null })
+const nameOf = id => data.players.find(player => player.id === id)?.name ?? 'Admin'
+const sideName = side => SIDES.find(entry => entry[1] === side)[0]
+const orderText = order => `${sideName(order.side)} ${amount(order.qty)} at ${price(order.at)}`
 
 function change(stock) {
   const last = stock.hist.at(-2)?.[1] ?? stock.price
@@ -79,13 +85,15 @@ function segments(el, options, active, choose) {
   }
 }
 
-function tell({ who, side, qty, price: at }) {
-  const name = data.players.find(player => player.id === who).name
+function act({ who, side, qty, price: at }) {
+  const name = nameOf(who)
   if (side === 'boost') return `${name} boosted it to ${price(at)}`
   if (side === 'bailout') return `${name} was bailed out with ${amount(qty)}`
   if (side === 'liquidated') return `${name} was wiped out on ${amount(qty)}`
   return `${name} ${DONE[side].toLowerCase()} ${amount(qty)} at ${price(at)}`
 }
+
+const tell = trade => act(trade) + (trade.thesis ? `<q>${esc(trade.thesis)}</q>` : '')
 
 function spark(stock) {
   const hist = stock.hist.slice(-24)
@@ -130,6 +138,7 @@ function renderHead() {
     const { q, basis } = player.pos[stock.id]
     return { who: player.id, q, price: basis / Math.abs(q), label: amount(Math.abs(q)) }
   }))
+  if (tools) tools.set(data.notes[stock.id] ?? [], (data.book?.orders ?? []).filter(order => order.stock === stock.id))
   chart.set(stock.id, stock.hist, data.now)
   document.title = page() === 'market' ? `${ticker(stock)} ${price(stock.price)}` : PAGES[page()]
 }
@@ -158,6 +167,13 @@ function limit(side) {
   const held = data.book.pos[stock.id]?.q ?? 0
   const spend = raw => (stock.price ? Math.max(0, Math.floor(raw / stock.price)) : 0)
   if (side === 'boost') return Math.max(0, Math.floor(data.book.free / 1000) * 10)
+  if (ui.when === 'at') {
+    const at = parse($('at')?.value)
+    if (side === 'sell') return Math.max(0, held)
+    if (side === 'cover') return Math.max(0, -held)
+    if (side === 'buy' && held < 0 || side === 'short' && held > 0) return 0
+    return at > 0 ? Math.max(0, Math.floor(data.book.free / at)) : Infinity
+  }
   if (side === 'buy') return held < 0 ? 0 : Math.min(spend(data.book.free), stock.left ?? Infinity)
   if (side === 'short') return held > 0 ? 0 : spend(data.book.free)
   if (side === 'sell') return Math.max(0, held)
@@ -216,12 +232,18 @@ function buildTicket() {
   } else {
     ticket.innerHTML = `<form>
       <div class="segments" id="sides" role="group" aria-label="Order"></div>
+      <div class="segments" id="when" role="group" aria-label="When"></div>
+      <div class="field" id="atField" hidden><label for="at">Trigger price</label><input id="at" inputmode="decimal" autocomplete="off"></div>
       <div class="field"><label for="qty" id="unit">Shares</label><input id="qty" inputmode="decimal" autocomplete="off" value="1"></div>
       <div class="quick">${[25, 50, 75, 100].map(n => `<button type="button" data-part="${n}">${n === 100 ? 'Max' : n + '%'}</button>`).join('')}</div>
+      <div class="field" id="whyField"><label for="thesis">Thesis</label><textarea id="thesis" maxlength="280" rows="2"></textarea></div>
       <div class="lines"><div><dt id="totalName"></dt><dd id="total"></dd></div><div><dt>Available</dt><dd id="free"></dd></div><div><dt id="extraName"></dt><dd id="extra"></dd></div></div>
       <button class="primary" type="submit" id="submit"></button>
+      <div class="pending" id="pending"></div>
     </form>`
     ticket.onclick = e => {
+      const cancel = e.target.closest('[data-cancel]')
+      if (cancel) return send(cancel, 'cancel', { id: Number(cancel.dataset.cancel) }, 'Order cancelled')
       const part = Number(e.target.dataset.part)
       if (!part) return
       const units = Math.floor(limit(ui.side) * part / 100)
@@ -253,21 +275,31 @@ function updateTicket() {
   if (ui.side === 'boost' && !mine()) ui.side = 'buy'
   segments($('sides'), mine() ? [...SIDES, ['Boost', 'boost']] : SIDES, ui.side, side => { ui.side = side; updateTicket() })
   const boosting = ui.side === 'boost'
+  const waiting = !boosting && ui.when === 'at'
+  $('when').hidden = boosting
+  segments($('when'), [['Now', 'now'], ['At price', 'at']], ui.when, when => { ui.when = when; updateTicket() })
+  $('atField').hidden = !waiting
+  $('whyField').hidden = !(ui.side === 'buy' || ui.side === 'short')
+  const at = parse($('at').value)
+  const aimed = !waiting || (Number.isSafeInteger(at) && at > 0 && at !== stock.price)
   const qty = parse($('qty').value)
-  const valid = Number.isSafeInteger(qty) && qty > 0 && !(boosting && qty % 10)
+  const valid = Number.isSafeInteger(qty) && qty > 0 && !(boosting && qty % 10) && aimed
   const max = limit(ui.side)
   const held = data.book.pos[stock.id]?.q ?? 0
   $('unit').textContent = boosting ? 'Money' : 'Shares'
   $('totalName').textContent = boosting ? 'New price' : 'Total'
-  $('total').textContent = boosting ? price(stock.price + (valid ? qty / 10 : 0)) : cash(valid ? qty * stock.price : 0)
-  $('free').textContent = boosting ? price(max) : amount(max)
+  $('total').textContent = boosting ? price(stock.price + (valid ? qty / 10 : 0)) : cash(valid ? qty * (waiting ? at : stock.price) : 0)
+  $('free').textContent = boosting ? price(max) : Number.isFinite(max) ? amount(max) : '—'
   $('extraName').textContent = stock.left === undefined ? (held < 0 ? 'Shorted' : 'Owned') : 'Shares left'
   $('extra').textContent = amount(stock.left ?? Math.abs(held))
   button.className = 'primary ' + ui.side
   button.textContent = !data.open ? 'Market closed'
     : boosting ? `Boost ${ticker(stock)} by ${price(valid ? qty / 10 : 0)}`
-    : `${SIDES.find(side => side[1] === ui.side)[0]} ${valid ? amount(qty) + ' ' : ''}${ticker(stock)}`
-  button.disabled = busy || !data.open || !valid || qty > max
+    : `${sideName(ui.side)} ${valid ? amount(qty) + ' ' : ''}${ticker(stock)}${waiting && aimed ? ' at ' + price(at) : ''}`
+  if (waiting && data.open === false) button.textContent = `${sideName(ui.side)} ${ticker(stock)} at price`
+  button.disabled = busy || (!data.open && !waiting) || !valid || qty > max
+  html($('pending'), (data.book.orders ?? []).filter(order => order.stock === stock.id).map(order =>
+    `<div><span>${orderText(order)}</span><button type="button" class="x" data-cancel="${order.id}" aria-label="Cancel ${orderText(order)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>`).join(''))
 }
 
 async function submit(e) {
@@ -287,8 +319,19 @@ async function submit(e) {
     if (done) coins(from, chart.tip())
     return
   }
-  await send(button, 'trade', { side: ui.side, stock: stock.id, qty, price: stock.price },
+  const thesis = ui.side === 'buy' || ui.side === 'short' ? $('thesis').value : ''
+  if (ui.when === 'at') {
+    const at = parse($('at').value)
+    const order = { side: ui.side, stock: stock.id, qty, at }
+    if (await send(button, 'order', thesis ? { ...order, thesis } : order, `${orderText(order)} set on ${ticker(stock)}`)) {
+      $('thesis').value = ''
+      $('at').value = ''
+    }
+    return
+  }
+  const done = await send(button, 'trade', { side: ui.side, stock: stock.id, qty, price: stock.price, ...(thesis && { thesis }) },
     `${DONE[ui.side]} ${amount(qty)} ${ticker(stock)} at ${price(stock.price)}`)
+  if (done) $('thesis').value = ''
 }
 
 const empty = text => `<div class="empty">${text}</div>`
@@ -306,10 +349,19 @@ function holdings(person) {
   }))
 }
 
+function orders() {
+  const list = data.book.orders ?? []
+  if (!list.length) return empty('No orders')
+  return table([['Stock', 1], ['Order', 1], ['Trigger'], ['Now', 'wide'], ['']], list.map(order => {
+    const stock = data.stocks.find(item => item.id === order.stock)
+    return `<tr><td><button type="button" data-open="${stock.id}">${ticker(stock)}</button></td><td class="l">${sideName(order.side)} ${amount(order.qty)}</td><td>${price(order.at)}</td><td class="wide">${price(stock.price)}</td><td><button type="button" class="x" data-cancel="${order.id}" aria-label="Cancel ${orderText(order)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></td></tr>`
+  }))
+}
+
 function activity() {
   if (!data.book.log.length) return empty('No activity')
   return table([['Time', 1], ['Order', 1], ['Stock', 1], ['Shares', 'wide'], ['Price'], ['Profit']], data.book.log.map(entry =>
-    `<tr><td>${new Date(entry.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td class="l">${DONE[entry.side]}</td><td class="l">${entry.stock.toUpperCase()}</td><td class="wide">${entry.qty === null ? '' : amount(entry.qty)}</td><td>${price(entry.price)}</td><td class="${tone(entry.gain)}">${entry.gain === null ? '' : signed(entry.gain)}</td></tr>`))
+    `<tr><td>${new Date(entry.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td class="l">${DONE[entry.side]}${entry.auto ? ' at price' : ''}${entry.side === 'missed' ? ` ${sideName(entry.order).toLowerCase()}` : ''}</td><td class="l">${entry.stock.toUpperCase()}</td><td class="wide">${entry.qty === null ? '' : amount(entry.qty)}</td><td>${price(entry.price)}</td><td class="${tone(entry.gain)}">${entry.gain === null ? '' : signed(entry.gain)}</td></tr>`))
 }
 
 function renderPeople() {
@@ -350,8 +402,8 @@ function renderPeople() {
   const self = person.id === data.me.id
   $('tabs').hidden = !self
   if (!self) ui.tab = 'holdings'
-  segments($('tabs'), [['Holdings', 'holdings'], ['Activity', 'activity']], ui.tab, tab => { ui.tab = tab; renderPeople() })
-  html($('book'), ui.tab === 'activity' ? activity() : holdings(person))
+  segments($('tabs'), [['Holdings', 'holdings'], ['Activity', 'activity'], ['Orders', 'orders']], ui.tab, tab => { ui.tab = tab; renderPeople() })
+  html($('book'), ui.tab === 'activity' ? activity() : ui.tab === 'orders' ? orders() : holdings(person))
 }
 
 function enterPerson() {
@@ -409,8 +461,54 @@ function apply(next) {
   render(before)
 }
 
+function seen() {
+  try { return Number(localStorage.getItem('seas-seen-' + data.me.id) ?? 0) } catch { return 0 }
+}
+
+function markSeen() {
+  const last = data.chat.at(-1)?.id ?? 0
+  try { localStorage.setItem('seas-seen-' + data.me.id, last) } catch {}
+}
+
+function message(entry, prev) {
+  const when = new Date(entry.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  if (entry.kind === 'trade') {
+    const stock = data.stocks.find(item => item.id === entry.stock)
+    return `<div class="card-trade ${KIND[entry.side] ?? ''}" data-msg="${entry.id}">${faceOf(entry.who)}<div><b>${esc(nameOf(entry.who))} ${DONE[entry.side].toLowerCase()} ${amount(entry.qty)} ${ticker(stock)} at ${price(entry.price)}</b><p>${esc(entry.text)}</p><small>${when}</small></div></div>`
+  }
+  const cont = prev?.kind === 'text' && prev.who === entry.who && entry.t - prev.t < 300000
+  return `<div class="msg${entry.who === data.me.id ? ' mine' : ''}${cont ? ' cont' : ''}" data-msg="${entry.id}">${faceOf(entry.who)}<div><small>${esc(nameOf(entry.who))} · ${when}</small><p>${esc(entry.text)}</p></div></div>`
+}
+
+function renderChat() {
+  const box = $('messages')
+  const last = data.chat.at(-1)
+  const unread = Boolean(last && last.id > seen() && last.who !== data.me.id)
+  $('unread').hidden = ui.chat || !unread
+  if (!ui.chat) return
+  const before = Number(box.lastElementChild?.dataset.msg ?? 0)
+  const bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60
+  html(box, data.chat.map((entry, i) => message(entry, data.chat[i - 1])).join('') || empty('No messages'))
+  for (const el of box.querySelectorAll('[data-msg]')) if (before && Number(el.dataset.msg) > before) el.classList.add('new-msg')
+  if (bottom || !before) box.scrollTop = box.scrollHeight
+  markSeen()
+}
+
+function openChat(open) {
+  ui.chat = open
+  $('chat').hidden = !open
+  $('chatOpen').setAttribute('aria-expanded', open)
+  if (open) {
+    delete $('messages').dataset.last
+    renderChat()
+    $('messages').scrollTop = $('messages').scrollHeight
+    $('line').focus()
+  } else if (data) renderChat()
+}
+
 function render(before) {
   renderBar()
+  renderChat()
   renderList(before)
   renderHead()
   renderPeople()
@@ -434,18 +532,45 @@ function start() {
     marks = new Marks($('chart'), chart, { face: faceOf, line: tell })
     chart.overlay = view => marks.place(view)
   }
+  tools ??= new Tools(chart, $('chart'), {
+    save: note => quiet('draw', { stock: ui.stock, note }),
+    remove: id => quiet('erase', { stock: ui.stock, id }),
+    label: order => orderText(order)
+  })
   const ranges = () => segments($('ranges'), RANGES, ui.range, range => { ui.range = range; chart.setRange(range); ranges() })
   const styles = () => segments($('styles'), STYLES, ui.style, style => { ui.style = style; chart.setStyle(style); styles() })
   ranges()
   styles()
+  useTool(ui.tool)
   renderPage()
   buildTicket()
   render()
   schedule()
 }
 
+function useTool(mode) {
+  ui.tool = mode
+  tools.use(mode)
+  $('chart').classList.toggle('drawing', mode !== 'move')
+  for (const button of $('tools').children) button.setAttribute('aria-pressed', button.dataset.tool === mode)
+  slide($('tools'))
+}
+
+async function quiet(action, body) {
+  try {
+    const result = await api(action, body)
+    round++
+    apply(result)
+    schedule()
+  } catch (error) {
+    if (error.status === 401) return signedOut()
+    say(error.status ? error.message : 'Connection lost', true)
+  }
+}
+
 function signedOut() {
   clearTimeout(timer)
+  openChat(false)
   round++
   data = null
   $('settings').close()
@@ -454,6 +579,7 @@ function signedOut() {
   ui.person = null
   delete document.body.dataset.page
   ui.side = 'buy'
+  ui.when = 'now'
   $('app').hidden = true
   $('login').hidden = false
   document.title = 'Shattered Seas'
@@ -486,6 +612,8 @@ $('list').addEventListener('click', e => {
 })
 
 $('book').addEventListener('click', e => {
+  const cancel = e.target.closest('[data-cancel]')
+  if (cancel) return send(cancel, 'cancel', { id: Number(cancel.dataset.cancel) }, 'Order cancelled')
   const button = e.target.closest('[data-open]')
   if (!button) return
   select(button.dataset.open)
@@ -549,6 +677,36 @@ $('faces').addEventListener('click', e => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'
   e.currentTarget.setAttribute('aria-pressed', on)
   marks.toggle(on)
+})
+
+$('tools').addEventListener('click', e => {
+  const button = e.target.closest('[data-tool]')
+  if (button) useTool(button.dataset.tool)
+})
+
+$('chatOpen').addEventListener('click', () => openChat(!ui.chat))
+$('chatClose').addEventListener('click', () => openChat(false))
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.chat && !$('settings').open) openChat(false) })
+
+$('say').addEventListener('submit', async e => {
+  e.preventDefault()
+  const input = $('line')
+  const text = input.value.trim()
+  if (!text) return
+  const button = e.target.querySelector('button')
+  button.disabled = true
+  try {
+    const result = await api('chat', { text })
+    input.value = ''
+    round++
+    apply(result)
+    schedule()
+  } catch (error) {
+    if (error.status === 401) return signedOut()
+    say(error.status ? error.message : 'Connection lost', true)
+  }
+  button.disabled = false
+  input.focus()
 })
 
 $('company').addEventListener('submit', async e => {
