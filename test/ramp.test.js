@@ -150,3 +150,42 @@ test('walks near the price cap never break', () => {
   tick(s, STEP * STEPS, collect)
   assert.equal(s.stocks.tonk.price, max)
 })
+
+test('a trade tax takes a cut of profits for a set number of trades', () => {
+  const s = fresh()
+  s.house = { cash: 0 }
+  s.users.a.tax = { rate: 2000, left: 2 }
+  trade(s, 'a', { side: 'buy', stock: 'tonk', qty: 100, price: 1000 }, 1)
+  s.stocks.tonk.price = 2000
+  trade(s, 'a', { side: 'sell', stock: 'tonk', qty: 100, price: 2000 }, 2)
+  assert.equal(s.house.cash, 20000)
+  assert.equal(s.users.a.tax, undefined)
+  trade(s, 'a', { side: 'buy', stock: 'tonk', qty: 100, price: 2000 }, 3)
+  assert.equal(s.house.cash, 20000)
+})
+
+test('rollback restores everyone to how they stood before a cutoff', async () => {
+  const { rollback } = await import('../lib/rollback.js')
+  const { sendMoney } = await import('../lib/engine.js')
+  const { dice } = await import('../lib/casino.js')
+  const s = create(['a', 'b', 'c'], 0, 'x')
+  trade(s, 'b', { side: 'buy', stock: 'tonk', qty: 300, price: 1000 }, 10)
+  trade(s, 'b', { side: 'short', stock: 'kyl', qty: 100, price: 1000 }, 11)
+  const snap = structuredClone({ cash: s.users.b.cash, pos: s.users.b.pos })
+  s.users.a.cash = 1e12
+  sendMoney(s, 'a', { to: 'b', amount: 5e10 }, 100)
+  s.stocks.tonk.price = 5000
+  trade(s, 'b', { side: 'sell', stock: 'tonk', qty: 200, price: 5000 }, 101)
+  s.stocks.kyl.price = 500
+  trade(s, 'b', { side: 'cover', stock: 'kyl', qty: 100, price: 500 }, 102)
+  trade(s, 'b', { side: 'buy', stock: 'jaco', qty: 1000, price: s.stocks.jaco.price }, 103)
+  s.users.b.lastBet = 0
+  dice(s, 'b', s.users.b, { bet: 10000, target: 5000, over: true }, 104, [s.users.b.cash, false])
+  const out = rollback(s, { cutoff: 50, gut: ['a'], stocks: ['tonk'], tax: { rate: 2000, trades: 100 } }, 200)
+  assert.deepEqual(out.report.b.problems, [])
+  assert.equal(s.users.b.cash, snap.cash)
+  assert.deepEqual(s.users.b.pos, snap.pos)
+  assert.equal(s.users.a.cash, 0)
+  assert.deepEqual(s.users.a.tax, { rate: 2000, left: 100 })
+  assert.equal(s.stocks.tonk.price, 1000)
+})
