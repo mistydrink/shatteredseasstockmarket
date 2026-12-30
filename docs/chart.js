@@ -136,7 +136,19 @@ export class Chart {
       const box = c.getBoundingClientRect()
       return { x: e.clientX - box.left, y: e.clientY - box.top }
     }
+    const point = e => {
+      const { x, y } = at(e)
+      const { a, b, low, high, right, foot } = this.map
+      return { x, y, t: Math.round(a + x / right * (b - a)), p: Math.round(high - (y - 8) / (foot - 16) * (high - low)) }
+    }
+    let using = false
     c.addEventListener('pointerdown', e => {
+      if (this.map && this.tool?.down(point(e))) {
+        e.preventDefault()
+        using = true
+        c.setPointerCapture(e.pointerId)
+        return
+      }
       if (e.pointerType !== 'touch') {
         drag = { x: e.clientX, view: [...this.bounds()] }
         c.setPointerCapture(e.pointerId)
@@ -145,6 +157,7 @@ export class Chart {
       this.draw()
     })
     c.addEventListener('pointermove', e => {
+      if (using) return this.tool?.move(point(e))
       this.hover = at(e)
       if (!drag) return this.draw()
       const [a, b] = drag.view
@@ -153,10 +166,14 @@ export class Chart {
     })
     const end = () => { drag = null }
     c.addEventListener('pointerup', e => {
+      if (using) {
+        using = false
+        return this.tool?.up(point(e))
+      }
       end()
       if (e.pointerType === 'touch') { this.hover = null; this.draw() }
     })
-    c.addEventListener('pointercancel', () => { end(); this.hover = null; this.draw() })
+    c.addEventListener('pointercancel', () => { using = false; this.tool?.up(null); end(); this.hover = null; this.draw() })
     c.addEventListener('pointerleave', () => { if (!drag) { this.hover = null; this.draw() } })
     c.addEventListener('dblclick', () => { this.view = null; this.draw() })
     c.addEventListener('wheel', e => {
@@ -228,13 +245,14 @@ export class Chart {
     })
     if (this.hist.at(-1)[0] <= a && points.length) points[0][1] = this.shown
 
-    const prices = points.length ? points.map(point => point[1]) : [this.shown]
+    const prices = [...(points.length ? points.map(point => point[1]) : [this.shown]), ...(this.levels?.() ?? [])]
     let low = Math.min(...prices)
     let high = Math.max(...prices)
     const pad = Math.max((high - low) * .14, high * .06, 10)
     low = Math.max(low - pad, low >= 0 ? -pad * .4 : low)
     high += pad
     const Y = p => 8 + (high - p) / (high - low) * (foot - 16)
+    this.map = { a, b, low, high, right, foot }
 
     ctx.clearRect(0, 0, w, h)
     ctx.font = '500 11px Inter, -apple-system, sans-serif'
@@ -318,6 +336,7 @@ export class Chart {
         ctx.fillRect(mid - body / 2, top, body, Math.max(1.5, Y(Math.min(bar.open, bar.close)) - top))
       }
     }
+    this.paint?.(ctx, { X, Y, right, foot })
     ctx.restore()
 
     const y = Y(this.shown)
