@@ -129,3 +129,15 @@ test('private deals cost a fee and stay between the two people', async () => {
   assert.ok(!(s.posts ?? []).some(p => p.kind === 'loan'))
   assert.throws(() => sendMoney(s, 'b', { to: 'a', amount: s.users.b.cash, secret: true }, 4), /private/)
 })
+
+test('stock and casino earnings are tallied over time', async () => {
+  const { dice } = await import('../lib/casino.js')
+  const s = fresh()
+  trade(s, 'a', { side: 'buy', stock: 'tonk', qty: 100, price: 1000 }, 1)
+  s.stocks.tonk.price = 1500
+  trade(s, 'a', { side: 'sell', stock: 'tonk', qty: 100, price: 1500 }, 2)
+  const tally = s.users.a.earn
+  assert.equal(tally.stock, 50000)
+  assert.equal(tally.casino, 0)
+  assert.equal(tally.curve.at(-1)[1], 50000)
+})
