@@ -1,11 +1,11 @@
-import { Chart } from './chart.js?v=97a19821'
-import { API } from './config.js?v=97a19821'
-import { Marks } from './marks.js?v=97a19821'
-import { Tools } from './tools.js?v=97a19821'
-import { Casino } from './casino.js?v=97a19821'
-import { photo, shrink } from './picture.js?v=97a19821'
-import { Gram } from './gram.js?v=97a19821'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=97a19821'
+import { Chart } from './chart.js?v=c3c78259'
+import { API } from './config.js?v=c3c78259'
+import { Marks } from './marks.js?v=c3c78259'
+import { Tools } from './tools.js?v=c3c78259'
+import { Casino } from './casino.js?v=c3c78259'
+import { photo, shrink } from './picture.js?v=c3c78259'
+import { Gram } from './gram.js?v=c3c78259'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=c3c78259'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -22,7 +22,7 @@ const RANGES = [['1H', 36e5], ['6H', 216e5], ['1D', 864e5], ['1W', 6048e5], ['Al
 const STYLES = [['Line', 'line'], ['Candles', 'candles']]
 const SIDES = [['Buy', 'buy'], ['Sell', 'sell'], ['Short', 'short'], ['Cover', 'cover']]
 const TINTS = ['#ffd60a', '#64d2ff', '#ff9f6b', '#b6e36b', '#ff8fa3', '#7ee0c0', '#f2c38b', '#8fb8ff', '#e6a0e8', '#f5f5f7']
-const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought', lent: 'Lent', borrowed: 'Borrowed', collected: 'Collected', charged: 'Paid', repaid: 'Repaid', paid: 'Got repaid', hid: 'Kept private', predicted: 'Predicted', 'predicted won': 'Won prediction', refunded: 'Refunded' }
+const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought', lent: 'Lent', borrowed: 'Borrowed', collected: 'Collected', charged: 'Paid', repaid: 'Repaid', paid: 'Got repaid', hid: 'Kept private', predicted: 'Predicted', 'predicted won': 'Won prediction', refunded: 'Refunded', taxed: 'Taxed' }
 const TOWARD = new Set(['sent', 'gave', 'lent', 'charged', 'repaid'])
 const LOCK = '<svg class="lock" viewBox="0 0 20 20" aria-label="Private"><rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>'
 const GAME_NAMES = { plinko: 'Plinko', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', roulette: 'Roulette', blackjack: 'Blackjack', keno: 'Keno', wheel: 'Wheel' }
@@ -286,8 +286,8 @@ function updateTicket() {
     button.disabled = busy || !diff
     return
   }
-  if (ui.side === 'boost' && !mine()) ui.side = 'buy'
-  segments($('sides'), mine() ? [...SIDES, ['Boost', 'boost']] : SIDES, ui.side, side => { ui.side = side; updateTicket() })
+  if (ui.side === 'boost') ui.side = 'buy'
+  segments($('sides'), SIDES, ui.side, side => { ui.side = side; updateTicket() })
   const boosting = ui.side === 'boost'
   const waiting = !boosting && ui.when === 'at'
   $('when').hidden = boosting
@@ -705,14 +705,34 @@ $('ask').addEventListener('submit', async e => {
   }
 })
 
+function showNotice() {
+  const note = data.notice
+  if (!note) return
+  let seen = 0
+  try {
+    seen = Number(localStorage.getItem('seas-notice') ?? 0)
+  } catch {}
+  if (seen >= note.id || $('notice').open) return
+  $('noticeTitle').textContent = note.title
+  html($('noticeBody'), `${note.text ? `<p>${esc(note.text)}</p>` : ''}${note.mine ? `<p class="yours">${esc(note.mine)}</p>` : ''}<dl class="penalties">${Object.entries(note.lines ?? {}).map(([id, line]) => `<div><dt>${esc(nameOf(id))}</dt><dd>${esc(line)}</dd></div>`).join('')}</dl>`)
+  $('notice').dataset.id = note.id
+  $('notice').showModal()
+}
+
+$('notice').addEventListener('close', () => {
+  try {
+    localStorage.setItem('seas-notice', $('notice').dataset.id)
+  } catch {}
+})
+
 function render(before) {
   notice(before)
+  showNotice()
   gram ??= new Gram($('gram'), { data: () => data, api, send, say, esc, cash, price, amount, ticker, faceOf, nameOf, html, segments, photo, shrink, games: GAME_NAMES, done: DONE, kind: KIND, apply: next => { round++; apply(next) } })
   if (page() === 'gram') gram.render()
   renderPredict()
   renderLeaders()
 
-  $('guideEdge').textContent = (data.casino.edge / 100).toFixed(data.casino.edge % 100 ? 2 : 0) + '%'
   renderBar()
   renderChat()
   casino?.render()
