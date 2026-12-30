@@ -1,10 +1,10 @@
-import { Chart } from './chart.js?v=a0ecf06e'
-import { API } from './config.js?v=a0ecf06e'
-import { Marks } from './marks.js?v=a0ecf06e'
-import { Tools } from './tools.js?v=a0ecf06e'
-import { Casino } from './casino.js?v=a0ecf06e'
-import { photo, shrink } from './picture.js?v=a0ecf06e'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=a0ecf06e'
+import { Chart } from './chart.js?v=6ee5ff42'
+import { API } from './config.js?v=6ee5ff42'
+import { Marks } from './marks.js?v=6ee5ff42'
+import { Tools } from './tools.js?v=6ee5ff42'
+import { Casino } from './casino.js?v=6ee5ff42'
+import { photo, shrink } from './picture.js?v=6ee5ff42'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=6ee5ff42'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -21,8 +21,9 @@ const RANGES = [['1H', 36e5], ['6H', 216e5], ['1D', 864e5], ['1W', 6048e5], ['Al
 const STYLES = [['Line', 'line'], ['Candles', 'candles']]
 const SIDES = [['Buy', 'buy'], ['Sell', 'sell'], ['Short', 'short'], ['Cover', 'cover']]
 const TINTS = ['#ffd60a', '#64d2ff', '#ff9f6b', '#b6e36b', '#ff8fa3', '#7ee0c0', '#f2c38b', '#8fb8ff', '#e6a0e8', '#f5f5f7']
-const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought', lent: 'Lent', borrowed: 'Borrowed', collected: 'Collected', charged: 'Paid', repaid: 'Repaid', paid: 'Got repaid' }
+const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought', lent: 'Lent', borrowed: 'Borrowed', collected: 'Collected', charged: 'Paid', repaid: 'Repaid', paid: 'Got repaid', hid: 'Kept private' }
 const TOWARD = new Set(['sent', 'gave', 'lent', 'charged', 'repaid'])
+const LOCK = '<svg class="lock" viewBox="0 0 20 20" aria-label="Private"><rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>'
 const GAME_NAMES = { plinko: 'Plinko', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', roulette: 'Roulette', blackjack: 'Blackjack', keno: 'Keno', wheel: 'Wheel' }
 const KIND = { buy: 'rise', cover: 'rise', bailout: 'rise', boost: 'lift', sell: 'fall', short: 'fall', liquidated: 'fall' }
 
@@ -359,52 +360,54 @@ function holdings(person) {
   }))
 }
 
-function orders() {
-  const list = data.book.orders ?? []
+function orders(person) {
+  const mine = person.id === data.me.id
+  const list = (mine ? data.book.orders : person.orders) ?? []
   if (!list.length) return empty('No orders')
   return table([['Stock', 1], ['Order', 1], ['Trigger'], ['Now', 'wide'], ['']], list.map(order => {
     const stock = data.stocks.find(item => item.id === order.stock)
-    return `<tr><td><button type="button" data-open="${stock.id}">${ticker(stock)}</button></td><td class="l">${sideName(order.side)} ${amount(order.qty)}</td><td>${price(order.at)}</td><td class="wide">${price(stock.price)}</td><td><button type="button" class="x" data-cancel="${order.id}" aria-label="Cancel ${orderText(order)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></td></tr>`
+    return `<tr><td><button type="button" data-open="${stock.id}">${ticker(stock)}</button></td><td class="l">${sideName(order.side)} ${amount(order.qty)}</td><td>${price(order.at)}</td><td class="wide">${price(stock.price)}</td><td>${mine ? `<button type="button" class="x" data-cancel="${order.id}" aria-label="Cancel ${orderText(order)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button>` : ''}</td></tr>`
   }))
 }
 
-function activity() {
-  if (!data.book.log.length) return empty('No activity')
-  return table([['Time', 1], ['Order', 1], ['Stock', 1], ['Shares', 'wide'], ['Price'], ['Profit']], data.book.log.map(entry => {
-    const other = entry.other ? ` ${TOWARD.has(entry.side) ? 'to' : entry.side === 'paid' ? 'by' : 'from'} ${esc(nameOf(entry.other))}${entry.why === 'called' ? ', called in' : entry.why === 'due' ? ', due' : ''}` : ''
-    const what = `${DONE[entry.side]}${entry.auto ? ' at price' : ''}${entry.side === 'missed' ? ` ${sideName(entry.order).toLowerCase()}` : ''}${other}`
+function activity(person) {
+  const log = (person.id === data.me.id ? data.book.log : person.log) ?? []
+  if (!log.length) return empty('No activity')
+  return table([['Time', 1], ['Order', 1], ['Stock', 1], ['Shares', 'wide'], ['Price'], ['Profit']], log.map(entry => {
+    const other = entry.other ? ` ${TOWARD.has(entry.side) ? 'to' : entry.side === 'paid' ? 'by' : entry.side === 'hid' ? 'with' : 'from'} ${esc(nameOf(entry.other))}${entry.why === 'called' ? ', called in' : entry.why === 'due' ? ', due' : ''}` : ''
+    const what = `${DONE[entry.side]}${entry.auto ? ' at price' : ''}${entry.side === 'missed' ? ` ${sideName(entry.order).toLowerCase()}` : ''}${other}${entry.secret ? LOCK : ''}`
     return `<tr><td>${new Date(entry.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td class="l">${what}</td><td class="l">${entry.stock ? entry.stock.toUpperCase() : ''}</td><td class="wide">${entry.qty === null ? '' : amount(entry.qty)}</td><td>${entry.price === null ? '' : price(entry.price)}</td><td class="${tone(entry.gain)}">${entry.gain === null ? '' : signed(entry.gain)}</td></tr>`
   }))
 }
 
 const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
-function offers() {
-  const list = data.offers.filter(entry => entry.to === data.me.id || entry.from === data.me.id)
+function offers(person) {
+  const list = data.offers.filter(entry => entry.to === person.id || entry.from === person.id)
   if (!list.length) return empty('No offers')
   return table([['From', 1], ['To', 1], ['Offer', 1], ['Price'], ['']], list.map(entry => {
-    const incoming = entry.to === data.me.id
-    const buttons = incoming
+    const buttons = entry.to === data.me.id
       ? `<button type="button" class="pill go" data-answer="${entry.id}" data-accept="1">Accept</button><button type="button" class="pill" data-answer="${entry.id}">Decline</button>`
-      : `<button type="button" class="pill" data-answer="${entry.id}">Cancel</button>`
+      : entry.from === data.me.id ? `<button type="button" class="pill" data-answer="${entry.id}">Cancel</button>` : ''
+    const lock = entry.secret ? LOCK : ''
     if (entry.kind === 'loan') {
       const owed = entry.amount + Math.floor(entry.amount * entry.rate / 10000)
-      return `<tr><td>${esc(nameOf(entry.from))}</td><td class="l">${esc(nameOf(entry.to))}</td><td class="l">Loan at ${(entry.rate / 100).toFixed(entry.rate % 100 ? 2 : 0)}%<small class="each">due ${when(entry.due)}</small></td><td>${cash(entry.amount)}<small class="each">${cash(owed)} back</small></td><td class="acts">${buttons}</td></tr>`
+      return `<tr><td>${esc(nameOf(entry.from))}</td><td class="l">${esc(nameOf(entry.to))}</td><td class="l">Loan at ${(entry.rate / 100).toFixed(entry.rate % 100 ? 2 : 0)}%${lock}<small class="each">due ${when(entry.due)}</small></td><td>${cash(entry.amount)}<small class="each">${cash(owed)} back</small></td><td class="acts">${buttons}</td></tr>`
     }
     const stock = data.stocks.find(item => item.id === entry.stock)
     const each = entry.qty ? Math.round(entry.total / entry.qty) : 0
-    return `<tr><td>${esc(nameOf(entry.from))}</td><td class="l">${esc(nameOf(entry.to))}</td><td class="l">${amount(entry.qty)} ${ticker(stock)}</td><td>${cash(entry.total)}<small class="each">${price(each)} each</small></td><td class="acts">${buttons}</td></tr>`
+    return `<tr><td>${esc(nameOf(entry.from))}</td><td class="l">${esc(nameOf(entry.to))}</td><td class="l">${amount(entry.qty)} ${ticker(stock)}${lock}</td><td>${cash(entry.total)}<small class="each">${price(each)} each</small></td><td class="acts">${buttons}</td></tr>`
   }))
 }
 
-function loans() {
-  const list = data.loans.filter(loan => loan.lender === data.me.id || loan.borrower === data.me.id)
+function loans(person) {
+  const list = data.loans.filter(loan => loan.lender === person.id || loan.borrower === person.id)
   if (!list.length) return empty('No loans')
   return table([['Lender', 1], ['Borrower', 1], ['Lent'], ['Owed'], ['Due', 'wide'], ['']], list.map(loan => {
     const button = loan.borrower === data.me.id
       ? `<button type="button" class="pill go" data-repay="${loan.id}">Repay</button>`
-      : `<button type="button" class="pill" data-call="${loan.id}">Call in</button>`
-    return `<tr><td>${esc(nameOf(loan.lender))}</td><td class="l">${esc(nameOf(loan.borrower))}</td><td>${cash(loan.principal)}</td><td>${cash(loan.owed)}</td><td class="wide">${when(loan.due)}</td><td class="acts">${button}</td></tr>`
+      : loan.lender === data.me.id ? `<button type="button" class="pill" data-call="${loan.id}">Call in</button>` : ''
+    return `<tr><td>${esc(nameOf(loan.lender))}${loan.secret ? LOCK : ''}</td><td class="l">${esc(nameOf(loan.borrower))}</td><td>${cash(loan.principal)}</td><td>${cash(loan.owed)}</td><td class="wide">${when(loan.due)}</td><td class="acts">${button}</td></tr>`
   }))
 }
 
@@ -447,11 +450,10 @@ function renderPeople() {
   $('money').hidden = !admin
   const self = person.id === data.me.id
   $('deals').hidden = admin || self || person.id === 'house'
-  $('tabs').hidden = !self
-  if (!self) ui.tab = 'holdings'
-  const waiting = data.offers.filter(entry => entry.to === data.me.id).length
+  $('tabs').hidden = person.id === 'house'
+  const waiting = self ? data.offers.filter(entry => entry.to === data.me.id).length : 0
   segments($('tabs'), [['Holdings', 'holdings'], ['Activity', 'activity'], ['Orders', 'orders'], [waiting ? `Offers <i class="count">${waiting}</i>` : 'Offers', 'offers'], ['Loans', 'loans']], ui.tab, tab => { ui.tab = tab; renderPeople() })
-  html($('book'), { activity, orders, offers, loans }[ui.tab]?.() ?? holdings(person))
+  html($('book'), { activity, orders, offers, loans }[ui.tab]?.(person) ?? holdings(person))
 }
 
 function enterPerson() {
@@ -815,6 +817,8 @@ function openDeal(kind) {
   const tomorrow = new Date(Date.now() + 864e5)
   tomorrow.setMinutes(tomorrow.getMinutes() - tomorrow.getTimezoneOffset())
   $('dealWhen').value = tomorrow.toISOString().slice(0, 16)
+  $('dealSecret').checked = false
+  dealFee()
   $('dealInterest').value = '10'
   const owned = data.stocks.filter(stock => (data.book.pos[stock.id]?.q ?? 0) > 0)
   $('dealPick').innerHTML = owned.map(stock => `<option value="${stock.id}">${ticker(stock)} · ${amount(data.book.pos[stock.id].q)} owned</option>`).join('')
@@ -826,27 +830,39 @@ function openDeal(kind) {
 $('giveMoney').addEventListener('click', () => openDeal('money'))
 $('giveShares').addEventListener('click', () => openDeal('shares'))
 $('giveLoan').addEventListener('click', () => openDeal('loan'))
+
+function dealFee() {
+  const amountRaw = (parse($('dealAmount').value) || 0) * 100
+  let value = amountRaw
+  if (dealing?.kind === 'shares') {
+    const stock = data.stocks.find(item => item.id === $('dealPick').value)
+    value = Math.max(amountRaw, (parse($('dealShares').value) || 0) * (stock?.price ?? 0))
+  }
+  $('dealFee').textContent = cash(Math.max(10000, Math.ceil(value * 500 / 10000)))
+}
+for (const id of ['dealAmount', 'dealShares', 'dealPick']) $(id).addEventListener('input', dealFee)
 $('dealForm').addEventListener('submit', async e => {
   if (e.submitter?.value !== 'go') return
   e.preventDefault()
   const amountRaw = parse($('dealAmount').value) * 100
+  const secret = $('dealSecret').checked ? { secret: true } : {}
   const button = $('dealGo')
   let done
   if (dealing.kind === 'money') {
     if (!(amountRaw >= 100)) return say('Enter a valid amount', true)
     const note = $('dealText').value.trim()
-    done = await send(button, 'send', { to: dealing.to, amount: amountRaw, ...(note && { note }) }, `Sent ${cash(amountRaw)} to ${nameOf(dealing.to)}`)
+    done = await send(button, 'send', { to: dealing.to, amount: amountRaw, ...(note && { note }), ...secret }, `Sent ${cash(amountRaw)} to ${nameOf(dealing.to)}`)
   } else if (dealing.kind === 'loan') {
     const rate = Math.round(Number($('dealInterest').value) * 100)
     const due = new Date($('dealWhen').value).getTime()
     if (!(amountRaw >= 100)) return say('Enter a valid amount', true)
     if (!Number.isInteger(rate) || rate < 0) return say('Enter the interest', true)
     if (!(due > Date.now())) return say('Pick a due date', true)
-    done = await send(button, 'lend', { to: dealing.to, amount: amountRaw, rate, due }, `Loan offer sent to ${nameOf(dealing.to)}`)
+    done = await send(button, 'lend', { to: dealing.to, amount: amountRaw, rate, due, ...secret }, `Loan offer sent to ${nameOf(dealing.to)}`)
   } else {
     const qty = parse($('dealShares').value)
     if (!(qty > 0) || !(amountRaw >= 0)) return say('Enter shares and a price', true)
-    done = await send(button, 'offer', { to: dealing.to, stock: $('dealPick').value, qty, total: amountRaw }, `Offer sent to ${nameOf(dealing.to)}`)
+    done = await send(button, 'offer', { to: dealing.to, stock: $('dealPick').value, qty, total: amountRaw, ...secret }, `Offer sent to ${nameOf(dealing.to)}`)
   }
   if (done) $('deal').close()
 })
