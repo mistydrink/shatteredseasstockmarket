@@ -1,4 +1,4 @@
-import { PLINKO as PAYS } from './plinko.js?v=6abbdae3'
+import { PLINKO as PAYS } from './plinko.js?v=941827e3'
 
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36])
 const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
@@ -81,7 +81,8 @@ export class Casino {
     if (!data || !this.game) return
     const admin = data.me.role === 'admin'
     const play = this.$('play')
-    this.$('betField').hidden = admin
+    const wallet = Boolean(data.book)
+    this.$('betField').hidden = !wallet
     this.$('houseLine').hidden = !admin
     this.$('houseCash').textContent = this.ctx.cash(data.house)
     html(this.$('casinoSwitch'), admin ? `<button type="button" class="switch" role="switch" aria-label="Casino open" aria-checked="${data.casino.open}"></button><span>${data.casino.open ? 'Casino open' : 'Casino closed'}</span>` : '')
@@ -126,7 +127,7 @@ export class Casino {
       }
     }
     const busy = Boolean(play.dataset.busy)
-    if (admin) {
+    if (!wallet) {
       play.hidden = true
     } else {
       play.hidden = false
