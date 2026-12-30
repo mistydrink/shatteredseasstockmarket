@@ -118,9 +118,10 @@ test('private deals cost a fee and stay between the two people', async () => {
   const s = fresh()
   s.house = { cash: 0 }
   sendMoney(s, 'a', { to: 'b', amount: 100000, secret: true }, 1)
-  assert.equal(secretFee(100000), 10000)
-  assert.equal(s.users.a.cash, 1000000 - 100000 - 10000)
-  assert.equal(s.house.cash, 10000)
+  assert.equal(secretFee(100000), 5000)
+  assert.equal(secretFee(2000000), 100000)
+  assert.equal(s.users.a.cash, 1000000 - 100000 - 5000)
+  assert.equal(s.house.cash, 5000)
   assert.ok(s.users.a.log.every(e => e.secret))
   lend(s, 'a', { to: 'b', amount: 200000, rate: 0, due: 864e5, secret: true }, 2)
   answer(s, 'b', { id: s.offerId, accept: true }, 3)
