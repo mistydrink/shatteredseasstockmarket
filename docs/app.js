@@ -1,10 +1,10 @@
-import { Chart } from './chart.js?v=6abbdae3'
-import { API } from './config.js?v=6abbdae3'
-import { Marks } from './marks.js?v=6abbdae3'
-import { Tools } from './tools.js?v=6abbdae3'
-import { Casino } from './casino.js?v=6abbdae3'
-import { shrink } from './picture.js?v=6abbdae3'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=6abbdae3'
+import { Chart } from './chart.js?v=941827e3'
+import { API } from './config.js?v=941827e3'
+import { Marks } from './marks.js?v=941827e3'
+import { Tools } from './tools.js?v=941827e3'
+import { Casino } from './casino.js?v=941827e3'
+import { shrink } from './picture.js?v=941827e3'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=941827e3'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -167,7 +167,8 @@ function renderBar() {
     if (company !== document.activeElement) company.value = data.stocks.find(stock => stock.id === data.me.id).name
     $('drop').hidden = !data.players.find(player => player.id === data.me.id).picture
   }
-  html($('summary'), admin ? `<div><dt>House</dt><dd>${cash(data.house)}</dd></div>` : `<div><dt>${data.me.name}</dt><dd>${cash(data.book.equity)}</dd></div><div><dt>Cash</dt><dd>${cash(Math.max(0, data.book.free - (casino?.pending() ?? 0)))}</dd></div>`)
+  const wallet = data.book ? `<div><dt>Cash</dt><dd>${cash(Math.max(0, data.book.free - (casino?.pending() ?? 0)))}</dd></div>` : ''
+  html($('summary'), admin ? `<div><dt>House</dt><dd>${cash(data.house)}</dd></div>${wallet}` : `<div><dt>${data.me.name}</dt><dd>${cash(data.book.equity)}</dd></div><div><dt>Cash</dt><dd>${cash(Math.max(0, data.book.free - (casino?.pending() ?? 0)))}</dd></div>`)
 }
 
 function limit(side) {
