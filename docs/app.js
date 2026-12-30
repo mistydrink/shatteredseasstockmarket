@@ -1,10 +1,11 @@
-import { Chart } from './chart.js?v=f0a669d5'
-import { API } from './config.js?v=f0a669d5'
-import { Marks } from './marks.js?v=f0a669d5'
-import { Tools } from './tools.js?v=f0a669d5'
-import { Casino } from './casino.js?v=f0a669d5'
-import { photo, shrink } from './picture.js?v=f0a669d5'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=f0a669d5'
+import { Chart } from './chart.js?v=0a740f16'
+import { API } from './config.js?v=0a740f16'
+import { Marks } from './marks.js?v=0a740f16'
+import { Tools } from './tools.js?v=0a740f16'
+import { Casino } from './casino.js?v=0a740f16'
+import { photo, shrink } from './picture.js?v=0a740f16'
+import { Gram } from './gram.js?v=0a740f16'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=0a740f16'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -21,7 +22,7 @@ const RANGES = [['1H', 36e5], ['6H', 216e5], ['1D', 864e5], ['1W', 6048e5], ['Al
 const STYLES = [['Line', 'line'], ['Candles', 'candles']]
 const SIDES = [['Buy', 'buy'], ['Sell', 'sell'], ['Short', 'short'], ['Cover', 'cover']]
 const TINTS = ['#ffd60a', '#64d2ff', '#ff9f6b', '#b6e36b', '#ff8fa3', '#7ee0c0', '#f2c38b', '#8fb8ff', '#e6a0e8', '#f5f5f7']
-const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought', lent: 'Lent', borrowed: 'Borrowed', collected: 'Collected', charged: 'Paid', repaid: 'Repaid', paid: 'Got repaid', hid: 'Kept private' }
+const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought', lent: 'Lent', borrowed: 'Borrowed', collected: 'Collected', charged: 'Paid', repaid: 'Repaid', paid: 'Got repaid', hid: 'Kept private', predicted: 'Predicted', 'predicted won': 'Won prediction', refunded: 'Refunded' }
 const TOWARD = new Set(['sent', 'gave', 'lent', 'charged', 'repaid'])
 const LOCK = '<svg class="lock" viewBox="0 0 20 20" aria-label="Private"><rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>'
 const GAME_NAMES = { plinko: 'Plinko', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', roulette: 'Roulette', blackjack: 'Blackjack', keno: 'Keno', wheel: 'Wheel' }
@@ -33,6 +34,7 @@ let chart = null
 let marks = null
 let tools = null
 let casino = null
+let gram = null
 let timer = null
 let round = 0
 
@@ -61,7 +63,7 @@ const current = () => data.stocks.find(stock => stock.id === ui.stock)
 const esc = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
 const ticker = stock => stock.id.toUpperCase()
 const mine = () => data.me.id === ui.stock
-const PAGES = { market: 'Trade', portfolios: 'Portfolios', gram: 'Shatteredgram', guide: 'Guide', 'casino/plinko': 'Plinko', 'casino/dice': 'Dice', 'casino/limbo': 'Limbo', 'casino/mines': 'Mines', 'casino/roulette': 'Roulette', 'casino/blackjack': 'Blackjack', 'casino/keno': 'Keno', 'casino/wheel': 'Wheel' }
+const PAGES = { market: 'Trade', portfolios: 'Portfolios', gram: 'Shatteredgram', predict: 'Predictions', leaders: 'Leaderboard', guide: 'Guide', 'casino/plinko': 'Plinko', 'casino/dice': 'Dice', 'casino/limbo': 'Limbo', 'casino/mines': 'Mines', 'casino/roulette': 'Roulette', 'casino/blackjack': 'Blackjack', 'casino/keno': 'Keno', 'casino/wheel': 'Wheel' }
 const page = () => {
   const hash = location.hash.slice(1)
   return Object.hasOwn(PAGES, hash) ? hash : hash === 'casino' ? 'casino/plinko' : 'market'
@@ -103,7 +105,7 @@ function act({ who, side, qty, price: at, other }) {
   return `${name} ${DONE[side].toLowerCase()} ${amount(qty)} at ${price(at)}`
 }
 
-const tell = trade => act(trade) + (trade.thesis ? `<q>${esc(trade.thesis)}</q>` : '')
+const tell = trade => trade.side === 'news' ? `<b>${esc(trade.text)}</b>` : act(trade) + (trade.thesis ? `<q>${esc(trade.thesis)}</q>` : '')
 
 function spark(stock) {
   const hist = stock.hist.slice(-24)
@@ -144,7 +146,7 @@ function renderHead() {
   $('stockChange').className = 'delta ' + tone(move.diff)
   $('stockChange').textContent = move.diff ? `${percent(move)} from ${price(move.last)}` : ''
   chart.canvas.setAttribute('aria-label', `${ticker(stock)} ${price(stock.price)}`)
-  marks.set(data.trades.filter(trade => trade.stock === stock.id), data.players.filter(player => player.pos[stock.id]).map(player => {
+  marks.set([...data.trades.filter(trade => trade.stock === stock.id), ...(data.news ?? []).filter(item => item.stock === stock.id).map(item => ({ t: item.t, who: 'admin', side: 'news', stock: item.stock, price: item.to, text: item.text }))].sort((a, b) => a.t - b.t), data.players.filter(player => player.pos[stock.id]).map(player => {
     const { q, basis } = player.pos[stock.id]
     return { who: player.id, q, price: basis / Math.abs(q), label: amount(Math.abs(q)) }
   }))
@@ -228,6 +230,7 @@ function buildTicket() {
   if (data.me.role === 'admin') {
     ticket.innerHTML = `<form>
       <div class="field"><label for="target">New price</label><input id="target" inputmode="decimal" autocomplete="off"></div>
+      <div class="field"><label for="headline">Headline</label><input id="headline" maxlength="120" autocomplete="off"></div>
       <div class="quick six">${[-50, -25, -10, 10, 25, 50].map(n => `<button type="button" data-nudge="${n}">${n > 0 ? '+' : '−'}${Math.abs(n)}%</button>`).join('')}</div>
       <div class="lines"><div><dt>Now</dt><dd id="from"></dd></div><div><dt>Change</dt><dd id="move"></dd></div></div>
       <button class="primary" type="submit" id="submit"></button>
@@ -320,7 +323,8 @@ async function submit(e) {
   if (button.disabled) return
   if (data.me.role === 'admin') {
     const next = parse($('target').value)
-    await send(button, 'price', { stock: stock.id, price: next }, `${ticker(stock)} is moving to ${price(next)}`)
+    const line = $('headline').value.trim()
+    if (await send(button, 'price', { stock: stock.id, price: next, ...(line && { headline: line }) }, `${ticker(stock)} is moving to ${price(next)}`)) $('headline').value = ''
     return
   }
   const qty = parse($('qty').value)
@@ -502,6 +506,8 @@ function renderPage() {
   $('peoplePage').hidden = now !== 'portfolios'
   $('guidePage').hidden = now !== 'guide'
   $('gramPage').hidden = now !== 'gram'
+  $('predictPage').hidden = now !== 'predict'
+  $('leadersPage').hidden = now !== 'leaders'
   $('casinoPage').hidden = !gaming
   $('pages').hidden = gaming
   $('games').hidden = !gaming
@@ -516,8 +522,10 @@ function renderPage() {
   }
   if (gaming) casino.mount(now.slice(7))
   if (!moved) return
-  if (now === 'gram') renderGram()
-  enter($({ market: 'marketPage', portfolios: 'peoplePage', guide: 'guidePage', gram: 'gramPage' }[now] ?? 'casinoPage'))
+  if (now === 'gram') gram?.render()
+  if (now === 'predict') renderPredict()
+  if (now === 'leaders') renderLeaders()
+  enter($({ market: 'marketPage', portfolios: 'peoplePage', guide: 'guidePage', gram: 'gramPage', predict: 'predictPage', leaders: 'leadersPage' }[now] ?? 'casinoPage'))
   if (now === 'guide') guess()
   if (now === 'market' && chart.id) chart.intro()
 }
@@ -618,73 +626,92 @@ function notice(before) {
   }
 }
 
-const images = new Map()
+const BOARDS = [['Worth', 'worth'], ['Stocks', 'stocks'], ['Casino', 'casino'], ['Best trade', 'trade'], ['Biggest win', 'win']]
 
-function gramLine(entry) {
-  const stock = entry.stock ? data.stocks.find(item => item.id === entry.stock) : null
-  if (entry.kind === 'win') return `<div class="gram-win"><b>${(entry.mult / 10000).toFixed(2)}×</b><span>Won ${cash(entry.pay)} on ${GAME_NAMES[entry.game]}</span></div>`
-  if (entry.kind === 'loan') return `<div class="gram-trade"><b>Loan</b><span>Lent ${cash(entry.amount)} to ${esc(nameOf(entry.other))} at ${entry.rate / 100}%, due ${when(entry.due)}</span></div>`
-  if (entry.kind === 'deal') return `<div class="gram-trade fall"><b>${ticker(stock)}</b><span>Sold ${amount(entry.qty)} to ${esc(nameOf(entry.other))} for ${cash(entry.total)}</span></div>`
-  if (entry.kind === 'trade' || entry.kind === 'thesis') {
-    return `<div class="gram-trade ${KIND[entry.side] ?? ''}"><b>${ticker(stock)}</b><span>${DONE[entry.side]} ${amount(entry.qty)} at ${price(entry.price)} · ${cash(entry.qty * entry.price)}</span></div>${entry.text ? `<p class="caption thesis">${esc(entry.text)}</p>` : ''}`
-  }
-  return `${entry.image ? `<div class="shot"><img data-img="${entry.id}" alt=""></div>` : ''}${entry.text ? `<p class="caption">${esc(entry.text)}</p>` : ''}`
+function scoreOf(player, board) {
+  const earn = player.earn ?? { stock: 0, casino: 0, best: { stock: 0, casino: 0 } }
+  return { worth: player.equity, stocks: earn.stock, casino: earn.casino, trade: earn.best?.stock ?? 0, win: earn.best?.casino ?? 0 }[board]
 }
 
-function renderGram() {
-  if (page() !== 'gram') return
-  html($('composeFace'), faceOf(data.me.id))
-  const posts = [...data.posts].reverse()
-  html($('gramFeed'), posts.length ? posts.map(entry => `<article class="post" data-post="${entry.id}"><header>${faceOf(entry.who)}<div><b>${esc(nameOf(entry.who))}</b><small>${when(entry.t)}</small></div></header>${gramLine(entry)}</article>`).join('') : empty('No posts yet'))
-  for (const img of $('gramFeed').querySelectorAll('img[data-img]')) {
-    const id = img.dataset.img
-    if (images.has(id)) {
-      const url = images.get(id)
-      if (url && img.src !== url) img.src = url
-      continue
-    }
-    images.set(id, null)
-    api(`image?id=${id}`).then(async ({ data: source }) => {
-      images.set(id, URL.createObjectURL(await (await fetch(source)).blob()))
-      for (const el of $('gramFeed').querySelectorAll(`img[data-img="${id}"]`)) el.src = images.get(id)
-    }, () => setTimeout(() => images.delete(id), 3000))
-  }
+function renderLeaders() {
+  if (page() !== 'leaders') return
+  ui.board ??= 'worth'
+  segments($('boards'), BOARDS, ui.board, board => { ui.board = board; renderLeaders() })
+  const ranked = data.players.filter(player => player.id !== 'admin').map(player => ({ player, value: scoreOf(player, ui.board) })).sort((a, b) => b.value - a.value)
+  html($('leaders'), ranked.map(({ player, value }, i) => `<div class="leader ${i < 3 ? 'top' + (i + 1) : ''} ${player.id === data.me.id ? 'mine' : ''}" style="--i:${i}"><span class="rank">${i + 1}</span>${face(player)}<b>${esc(player.name)}</b><span class="score ${ui.board === 'worth' ? '' : tone(value)}">${ui.board === 'worth' ? cash(value) : signed(value)}</span>${player.id === data.me.id ? `<button type="button" class="pill go" data-flex="${ui.board}">Flex</button>` : ''}</div>`).join(''))
 }
 
-let attached = null
+$('leaders').addEventListener('click', e => {
+  const button = e.target.closest('[data-flex]')
+  if (button) send(button, 'flex', { board: button.dataset.flex }, 'Posted to Shatteredgram')
+})
 
-$('attach').addEventListener('click', () => $('shot').click())
-$('shot').addEventListener('change', async e => {
-  const [file] = e.target.files
-  e.target.value = ''
-  if (!file) return
-  try {
-    attached = await photo(file)
-  } catch {
-    return say('That picture does not work', true)
+const stamp = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+function renderPredict() {
+  if (page() !== 'predict') return
+  const admin = data.me.role === 'admin'
+  $('ask').hidden = !admin
+  const list = [...(data.markets ?? [])].reverse()
+  html($('markets'), list.length ? list.map(market => {
+    const total = market.pool.reduce((a, b) => a + b, 0)
+    const mine = market.bets.find(bet => bet.who === data.me.id)
+    const status = { open: market.closes ? `Closes ${stamp(market.closes)}` : 'Open', locked: 'Betting closed', settled: 'Settled', void: 'Cancelled' }[market.status]
+    const options = market.options.map((option, i) => {
+      const share = total ? market.pool[i] / total : 0
+      const odds = market.pool[i] ? total / market.pool[i] : 0
+      const canBet = market.status === 'open' && !admin && (!mine || mine.option === i)
+      const canSettle = admin && (market.status === 'open' || market.status === 'locked')
+      return `<div class="option ${market.winner === i ? 'won' : ''} ${mine?.option === i ? 'picked' : ''}"><div class="fillbar" style="width:${(share * 100).toFixed(1)}%"></div><span>${esc(option)}</span><small>${odds ? odds.toFixed(2) + '×' : ''}</small><b>${cash(market.pool[i])}</b>${canBet ? `<button type="button" class="pill go" data-stake="${market.id}" data-option="${i}">Bet</button>` : ''}${canSettle ? `<button type="button" class="pill" data-settle="${market.id}" data-option="${i}">Won</button>` : ''}</div>`
+    }).join('')
+    const backers = market.bets.length ? `<div class="backers">${market.bets.map(bet => faceOf(bet.who)).join('')}</div>` : ''
+    const live = market.status === 'open' || market.status === 'locked'
+    return `<article class="market-card ${market.status}"><header><h3>${esc(market.q)}</h3><small>${status}</small></header>${options}<footer>${backers}<span>${cash(total)} in the pool${mine ? ` · yours ${cash(mine.amount)}` : ''}</span>${admin && market.status === 'open' ? `<button type="button" class="plain" data-lock="${market.id}">Close betting</button>` : ''}${admin && live ? `<button type="button" class="plain" data-void="${market.id}">Cancel and refund</button>` : ''}</footer></article>`
+  }).join('') : empty('No predictions yet'))
+}
+
+$('markets').addEventListener('click', async e => {
+  const el = e.target.closest('[data-stake],[data-settle],[data-lock],[data-void]')
+  if (!el) return
+  if (el.dataset.stake) {
+    ui.staking = { id: Number(el.dataset.stake), option: Number(el.dataset.option) }
+    const market = data.markets.find(item => item.id === ui.staking.id)
+    $('stakeTitle').textContent = `${market.options[ui.staking.option]}`
+    $('stakeAmount').value = ''
+    $('stake').showModal()
+    return
   }
-  $('preview').src = attached
-  $('previewBox').hidden = false
+  if (el.dataset.settle) return send(el, 'settle', { id: Number(el.dataset.settle), option: Number(el.dataset.option) }, 'Settled')
+  if (el.dataset.lock) return send(el, 'lock', { id: Number(el.dataset.lock) }, 'Betting closed')
+  if (el.dataset.void) return send(el, 'void', { id: Number(el.dataset.void) }, 'Cancelled and refunded')
 })
-$('unattach').addEventListener('click', () => {
-  attached = null
-  $('previewBox').hidden = true
-})
-$('compose').addEventListener('submit', async e => {
+
+$('stakeForm').addEventListener('submit', async e => {
+  if (e.submitter?.value !== 'go') return
   e.preventDefault()
-  const text = $('caption').value.trim()
-  if (!text && !attached) return say('Write something or add a picture', true)
-  if (await send($('postGo'), 'post', { text, ...(attached && { image: attached }) }, 'Posted')) {
-    if (attached) images.delete(String(data.posts.at(-1).id))
-    $('caption').value = ''
-    attached = null
-    $('previewBox').hidden = true
+  const amountRaw = parse($('stakeAmount').value) * 100
+  if (!(amountRaw >= 100)) return say('Enter a valid amount', true)
+  if (await send($('stakeGo'), 'stake', { ...ui.staking, amount: amountRaw }, 'Bet placed')) $('stake').close()
+})
+
+$('ask').addEventListener('submit', async e => {
+  e.preventDefault()
+  const options = $('askOptions').value.split('\n').map(line => line.trim()).filter(Boolean)
+  const closes = $('askCloses').value ? new Date($('askCloses').value).getTime() : null
+  if (await send($('askGo'), 'ask', { question: $('askQuestion').value, options, ...(closes && { closes }) }, 'Prediction posted')) {
+    $('askQuestion').value = ''
+    $('askOptions').value = ''
+    $('askCloses').value = ''
   }
 })
 
 function render(before) {
   notice(before)
-  renderGram()
+  gram ??= new Gram($('gram'), { data: () => data, api, send, say, esc, cash, price, amount, ticker, faceOf, nameOf, html, segments, photo, games: GAME_NAMES, done: DONE, kind: KIND, apply: next => { round++; apply(next) } })
+  if (page() === 'gram') gram.render()
+  renderPredict()
+  renderLeaders()
+
   $('guideEdge').textContent = (data.casino.edge / 100).toFixed(data.casino.edge % 100 ? 2 : 0) + '%'
   renderBar()
   renderChat()
