@@ -64,10 +64,9 @@ test('loans move cash, charge interest and can push borrowers into debt', () => 
   assert.equal(s.loans[0].owed, 600000)
   s.users.b.cash = 100000
   callIn(s, 'a', { id: 1 }, 3000)
-  assert.equal(s.users.b.cash, -500000)
-  assert.equal(s.users.a.cash, 1100000)
-  assert.equal(s.loans.length, 0)
-  assert.ok(totals(s, s.users.b).free < 0)
+  assert.equal(s.users.b.cash, 0)
+  assert.equal(s.users.a.cash, 600000)
+  assert.equal(s.loans[0].owed, 500000)
   assert.throws(() => trade(s, 'b', { side: 'buy', stock: 'tonk', qty: 100, price: 1000 }, 4), /Not enough cash/)
 })
 
@@ -204,4 +203,37 @@ test('a full reset puts everyone back to the start', async () => {
   assert.equal(s.stocks.misty.price, 64500)
   assert.deepEqual(s.users.a.tax, { rate: 2000, left: 100 })
   assert.equal(s.users.b.tax, undefined)
+})
+
+test('called-in loans only pay out what the borrower has, and debt is collected later', () => {
+  const s = fresh()
+  lend(s, 'a', { to: 'b', amount: 100000, rate: 50000, due: 864e5 }, 0)
+  answer(s, 'b', { id: s.offerId, accept: true }, 1)
+  s.users.b.cash = 50000
+  const total = () => s.users.a.cash + s.users.b.cash
+  const before = total()
+  callIn(s, 'a', { id: s.offerId }, 2)
+  assert.equal(total(), before)
+  assert.equal(s.users.b.cash, 0)
+  assert.equal(s.loans[0].owed, 550000)
+  assert.equal(s.loans[0].defaulted, true)
+  assert.ok(!due(s, 3))
+  lend(s, 'a', { to: 'b', amount: 1000, rate: 0, due: 864e5 }, 3)
+  assert.throws(() => answer(s, 'b', { id: s.offerId, accept: true }, 4), /overdue/)
+  s.users.b.cash = 200000
+  assert.ok(due(s, 5))
+  tick(s, 5, collect)
+  assert.equal(s.users.b.cash, 0)
+  assert.equal(s.loans[0].owed, 350000)
+})
+
+test('bailouts come once a day', async () => {
+  const { bailout, setOpen } = await import('../lib/engine.js')
+  const s = fresh()
+  setOpen(s, true, 0)
+  s.users.a.cash = 0
+  bailout(s, 'a', 1000)
+  s.users.a.pos = {}
+  assert.throws(() => bailout(s, 'a', 2000), /once a day|one bailout a day/)
+  bailout(s, 'a', 1000 + 864e5)
 })
