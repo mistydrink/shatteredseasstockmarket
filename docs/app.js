@@ -1,10 +1,10 @@
-import { Chart } from './chart.js?v=1c0e2690'
-import { API } from './config.js?v=1c0e2690'
-import { Marks } from './marks.js?v=1c0e2690'
-import { Tools } from './tools.js?v=1c0e2690'
-import { Casino } from './casino.js?v=1c0e2690'
-import { photo, shrink } from './picture.js?v=1c0e2690'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=1c0e2690'
+import { Chart } from './chart.js?v=abe2e393'
+import { API } from './config.js?v=abe2e393'
+import { Marks } from './marks.js?v=abe2e393'
+import { Tools } from './tools.js?v=abe2e393'
+import { Casino } from './casino.js?v=abe2e393'
+import { photo, shrink } from './picture.js?v=abe2e393'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=abe2e393'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -370,13 +370,41 @@ function orders(person) {
   }))
 }
 
+function curve(person) {
+  const points = person.earn?.curve ?? []
+  if (!points.length) return ''
+  const last = points.at(-1)
+  const shown = [ui.flow !== 'casino' && [1, 'var(--blue)'], ui.flow !== 'stocks' && [2, '#ffd60a']].filter(Boolean)
+  const all = [...points, [data.now, last[1], last[2]]]
+  const t0 = all[0][0]
+  const span = Math.max(1, all.at(-1)[0] - t0)
+  const values = all.flatMap(point => shown.map(([k]) => point[k]))
+  const low = Math.min(0, ...values)
+  const high = Math.max(0, ...values)
+  const range = Math.max(1, high - low)
+  const x = t => ((t - t0) / span * 1000).toFixed(1)
+  const y = v => (8 + (high - v) / range * 144).toFixed(1)
+  const lines = shown.map(([k, color]) => `<polyline fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" points="${all.map((point, i) => `${x(point[0])},${y(i && all[i - 1] ? point[k] : point[k])}`).join(' ')}"/>`).join('')
+  const totals = `${ui.flow !== 'casino' ? `<span style="--c:var(--blue)">Stocks <b class="${tone(last[1])}">${signed(last[1])}</b></span>` : ''}${ui.flow !== 'stocks' ? `<span style="--c:#ffd60a">Casino <b class="${tone(last[2])}">${signed(last[2])}</b></span>` : ''}`
+  return `<div class="earnings"><div class="earn-totals">${totals}</div><svg viewBox="0 0 1000 160" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="1000" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>${lines}</svg></div>`
+}
+
 function activity(person) {
   const log = (person.id === data.me.id ? data.book.log : person.log) ?? []
-  if (!log.length) return empty('No activity')
-  return table([['Time', 1], ['Order', 1], ['Stock', 1], ['Shares', 'wide'], ['Price'], ['Profit']], log.map(entry => {
+  const bets = ((person.id === data.me.id ? data.book.bets : person.bets) ?? []).map(entry => ({ ...entry, side: 'bet' }))
+  const rows = [...(ui.flow === 'casino' ? [] : log), ...(ui.flow === 'stocks' ? [] : bets)].sort((a, b) => b.t - a.t)
+  const filter = `<div class="segments flow" id="flow">${[['All', 'all'], ['Stocks', 'stocks'], ['Casino', 'casino']].map(([label, key]) => `<button type="button" data-flow="${key}" aria-pressed="${(ui.flow ?? 'all') === key}">${label}</button>`).join('')}</div>`
+  const head = filter + curve(person)
+  if (!rows.length) return head + empty('No activity')
+  return head + table([['Time', 1], ['Order', 1], [ui.flow === 'casino' ? 'Game' : 'Stock', 1], [ui.flow === 'casino' ? 'Bet' : 'Shares', 'wide'], [ui.flow === 'casino' ? 'Payout' : 'Price'], ['Profit']], rows.map(entry => {
+    const time = new Date(entry.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    if (entry.side === 'bet') {
+      const net = entry.pay - entry.bet
+      return `<tr><td>${time}</td><td class="l">${net > 0 ? 'Won' : net < 0 ? 'Lost' : 'Even'}</td><td class="l">${GAME_NAMES[entry.game] ?? entry.game}</td><td class="wide">${cash(entry.bet)}</td><td>${(entry.mult / 10000).toFixed(2)}×</td><td class="${tone(net)}">${signed(net)}</td></tr>`
+    }
     const other = entry.other ? ` ${TOWARD.has(entry.side) ? 'to' : entry.side === 'paid' ? 'by' : entry.side === 'hid' ? 'with' : 'from'} ${esc(nameOf(entry.other))}${entry.why === 'called' ? ', called in' : entry.why === 'due' ? ', due' : ''}` : ''
     const what = `${DONE[entry.side]}${entry.auto ? ' at price' : ''}${entry.side === 'missed' ? ` ${sideName(entry.order).toLowerCase()}` : ''}${other}${entry.secret ? LOCK : ''}`
-    return `<tr><td>${new Date(entry.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td><td class="l">${what}</td><td class="l">${entry.stock ? entry.stock.toUpperCase() : ''}</td><td class="wide">${entry.qty === null ? '' : amount(entry.qty)}</td><td>${entry.price === null ? '' : price(entry.price)}</td><td class="${tone(entry.gain)}">${entry.gain === null ? '' : signed(entry.gain)}</td></tr>`
+    return `<tr><td>${time}</td><td class="l">${what}</td><td class="l">${entry.stock ? entry.stock.toUpperCase() : ''}</td><td class="wide">${entry.qty === null ? '' : amount(entry.qty)}</td><td>${entry.price === null ? '' : price(entry.price)}</td><td class="${tone(entry.gain)}">${entry.gain === null ? '' : signed(entry.gain)}</td></tr>`
   }))
 }
 
@@ -786,6 +814,11 @@ $('list').addEventListener('click', e => {
 $('book').addEventListener('click', e => {
   const repayment = e.target.closest('[data-repay]')
   if (repayment) return send(repayment, 'repay', { id: Number(repayment.dataset.repay) }, 'Loan repaid')
+  const flow = e.target.closest('[data-flow]')
+  if (flow) {
+    ui.flow = flow.dataset.flow
+    return renderPeople()
+  }
   const calling = e.target.closest('[data-call]')
   if (calling) return send(calling, 'callin', { id: Number(calling.dataset.call) }, 'Loan called in')
   const reply = e.target.closest('[data-answer]')
