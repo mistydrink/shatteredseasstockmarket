@@ -57,11 +57,12 @@ test('the admin can add and remove money', async t => {
   assert.equal(state.players.find(player => player.id === 'kah').cash, 1300000)
 })
 
-test('admin price changes reach players', async t => {
+test('admin price changes start a walk that players cannot see ahead of time', async t => {
   const { call, as } = await boot(t)
   assert.equal((await call('price', { stock: 'kah', price: 2800 }, as('admin'))).status, 200)
-  const state = await (await call('state', null, as('jaco'))).json()
-  assert.equal(state.stocks.find(stock => stock.id === 'kah').price, 2800)
+  const text = await (await call('state', null, as('jaco'))).text()
+  assert.ok(!text.includes('ramp') && !text.includes('seed'))
+  const state = JSON.parse(text)
   assert.deepEqual(Object.keys(await (await call(`state?v=${state.v}`, null, as('jaco'))).json()), ['v', 'now'])
 })
 
@@ -146,4 +147,16 @@ test('the admin gets a 100k wallet out of the house and can gamble', async t => 
   assert.ok(res.players.some(player => player.id === 'admin'))
   assert.equal((await call('trade', { side: 'buy', stock: 'bag', qty: 100, price: 1000 }, as('admin'))).status, 403)
   assert.equal((await call('send', { to: 'kah', amount: 100000 }, as('admin'))).status, 200)
+})
+
+test('posts with pictures are stored and served separately', async t => {
+  const { call, as } = await boot(t)
+  const image = 'data:image/jpeg;base64,' + 'B'.repeat(5000)
+  const res = await (await call('post', { text: 'harbour at night', image }, as('kah'))).json()
+  const id = res.posts.at(-1).id
+  assert.ok(!JSON.stringify(res).includes('BBBB'))
+  assert.equal((await (await call(`image?id=${id}`, null, as('jaco'))).json()).data, image)
+  assert.equal((await call('post', { text: 'x', image: 'javascript:alert(1)' }, as('jaco'))).status, 400)
+  const admin = await (await call('dice', { bet: 1000000, target: 200, over: true }, as('admin'))).json()
+  if (admin.result.pay > 1000000) assert.equal(admin.posts.at(-1).kind, 'win')
 })
