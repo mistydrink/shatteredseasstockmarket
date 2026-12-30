@@ -1,10 +1,10 @@
-import { Chart } from './chart.js?v=941827e3'
-import { API } from './config.js?v=941827e3'
-import { Marks } from './marks.js?v=941827e3'
-import { Tools } from './tools.js?v=941827e3'
-import { Casino } from './casino.js?v=941827e3'
-import { shrink } from './picture.js?v=941827e3'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=941827e3'
+import { Chart } from './chart.js?v=17aafaa8'
+import { API } from './config.js?v=17aafaa8'
+import { Marks } from './marks.js?v=17aafaa8'
+import { Tools } from './tools.js?v=17aafaa8'
+import { Casino } from './casino.js?v=17aafaa8'
+import { shrink } from './picture.js?v=17aafaa8'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=17aafaa8'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -22,7 +22,7 @@ const STYLES = [['Line', 'line'], ['Candles', 'candles']]
 const SIDES = [['Buy', 'buy'], ['Sell', 'sell'], ['Short', 'short'], ['Cover', 'cover']]
 const TINTS = ['#ffd60a', '#64d2ff', '#ff9f6b', '#b6e36b', '#ff8fa3', '#7ee0c0', '#f2c38b', '#8fb8ff', '#e6a0e8', '#f5f5f7']
 const DONE = { buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered', liquidated: 'Liquidated', boost: 'Boosted', bailout: 'Bailout', missed: 'Missed', sent: 'Sent', received: 'Received', gave: 'Sold', got: 'Bought' }
-const GAME_NAMES = { plinko: 'Plinko', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', roulette: 'Roulette' }
+const GAME_NAMES = { plinko: 'Plinko', dice: 'Dice', limbo: 'Limbo', mines: 'Mines', roulette: 'Roulette', blackjack: 'Blackjack', keno: 'Keno', wheel: 'Wheel' }
 const KIND = { buy: 'rise', cover: 'rise', bailout: 'rise', boost: 'lift', sell: 'fall', short: 'fall', liquidated: 'fall' }
 
 const ui = { stock: 'kah', side: 'buy', when: 'now', tool: 'move', chat: false, tab: 'holdings', person: null, range: 0, style: 'line' }
@@ -59,7 +59,7 @@ const current = () => data.stocks.find(stock => stock.id === ui.stock)
 const esc = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
 const ticker = stock => stock.id.toUpperCase()
 const mine = () => data.me.id === ui.stock
-const PAGES = { market: 'Trade', portfolios: 'Portfolios', guide: 'Guide', 'casino/plinko': 'Plinko', 'casino/dice': 'Dice', 'casino/limbo': 'Limbo', 'casino/mines': 'Mines', 'casino/roulette': 'Roulette' }
+const PAGES = { market: 'Trade', portfolios: 'Portfolios', guide: 'Guide', 'casino/plinko': 'Plinko', 'casino/dice': 'Dice', 'casino/limbo': 'Limbo', 'casino/mines': 'Mines', 'casino/roulette': 'Roulette', 'casino/blackjack': 'Blackjack', 'casino/keno': 'Keno', 'casino/wheel': 'Wheel' }
 const page = () => {
   const hash = location.hash.slice(1)
   return Object.hasOwn(PAGES, hash) ? hash : hash === 'casino' ? 'casino/plinko' : 'market'
@@ -564,6 +564,7 @@ function notice(before) {
 
 function render(before) {
   notice(before)
+  $('guideEdge').textContent = (data.casino.edge / 100).toFixed(data.casino.edge % 100 ? 2 : 0) + '%'
   renderBar()
   renderChat()
   casino?.render()
@@ -607,7 +608,7 @@ function start() {
     say,
     shake,
     pop,
-    send: (button, action, body) => send(button, action, body),
+    send: (button, action, body, done) => send(button, action, body, done),
     refreshBar: () => renderBar(),
     cheer: mult => { if (mult >= 100000) shares(); else pop($('summary')) }
   })
