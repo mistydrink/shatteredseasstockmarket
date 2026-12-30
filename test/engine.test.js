@@ -272,3 +272,19 @@ test('share offers move shares and cash when accepted', () => {
   answer(s, 'b', { id: 2, accept: false }, 4)
   assert.equal(s.offers.length, 0)
 })
+
+test('the house is the bank for admin money and boosts', () => {
+  const s = create(['jaco'], 0, 'x')
+  moveCash(s, 'jaco', -400000)
+  assert.equal(s.house.cash, 18000000000 + 400000)
+  moveCash(s, 'jaco', 1000000)
+  assert.equal(s.house.cash, 18000000000 - 600000)
+  moveCash(s, 'house', 50000000)
+  assert.equal(s.house.cash, 18050000000 - 600000)
+  assert.throws(() => moveCash(s, 'house', -1e11), /can be removed/)
+  s.house.cash = 100
+  assert.throws(() => moveCash(s, 'jaco', 200), /house only has/)
+  s.house.cash = 0
+  boost(s, 'jaco', { amount: 1000000, price: 500 }, 1)
+  assert.equal(s.house.cash, 1000000)
+})
