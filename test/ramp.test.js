@@ -141,3 +141,12 @@ test('stock and casino earnings are tallied over time', async () => {
   assert.equal(tally.casino, 0)
   assert.equal(tally.curve.at(-1)[1], 50000)
 })
+
+test('walks near the price cap never break', () => {
+  const s = fresh()
+  const max = 100000000
+  for (let seed = 0; seed < 200; seed++) assert.ok(path(max - 500, max, seed).every(v => v <= max && v >= 0))
+  s.stocks.tonk.ramp = { from: 1000, to: max, start: 0, seed: 3, at: 0 }
+  tick(s, STEP * STEPS, collect)
+  assert.equal(s.stocks.tonk.price, max)
+})
