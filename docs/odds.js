@@ -1,4 +1,4 @@
-import { PLINKO } from './plinko.js?v=97a19821'
+import { PLINKO } from './plinko.js?v=c3c78259'
 
 export const EDGE = 800
 export const EDGE_MIN = 100
