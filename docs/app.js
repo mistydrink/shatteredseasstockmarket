@@ -1,10 +1,10 @@
-import { Chart } from './chart.js?v=abe2e393'
-import { API } from './config.js?v=abe2e393'
-import { Marks } from './marks.js?v=abe2e393'
-import { Tools } from './tools.js?v=abe2e393'
-import { Casino } from './casino.js?v=abe2e393'
-import { photo, shrink } from './picture.js?v=abe2e393'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=abe2e393'
+import { Chart } from './chart.js?v=f0a669d5'
+import { API } from './config.js?v=f0a669d5'
+import { Marks } from './marks.js?v=f0a669d5'
+import { Tools } from './tools.js?v=f0a669d5'
+import { Casino } from './casino.js?v=f0a669d5'
+import { photo, shrink } from './picture.js?v=f0a669d5'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=f0a669d5'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -477,7 +477,8 @@ function renderPeople() {
 
   $('money').hidden = !admin
   const self = person.id === data.me.id
-  $('deals').hidden = admin || self || person.id === 'house'
+  $('deals').hidden = self || person.id === 'house'
+  $('giveShares').hidden = admin
   $('tabs').hidden = person.id === 'house'
   const waiting = self ? data.offers.filter(entry => entry.to === data.me.id).length : 0
   segments($('tabs'), [['Holdings', 'holdings'], ['Activity', 'activity'], ['Orders', 'orders'], [waiting ? `Offers <i class="count">${waiting}</i>` : 'Offers', 'offers'], ['Loans', 'loans']], ui.tab, tab => { ui.tab = tab; renderPeople() })
