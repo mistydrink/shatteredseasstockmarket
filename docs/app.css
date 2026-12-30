@@ -925,3 +925,10 @@ td button:hover { color: var(--blue); }
 .profile-row .ring-gold { --ring: #ffd60a; }
 .profile-row .ring-glow { box-shadow: 0 0 0 4px var(--accent), 0 0 30px 6px var(--accent); }
 .profile-row { position: relative; z-index: 1; }
+.notice h2 { font-size: 1.25rem; }
+#noticeBody { display: grid; gap: 12px; margin: 10px 0 16px; font-size: .9375rem; line-height: 1.45; max-height: 60vh; overflow-y: auto; }
+#noticeBody .yours { padding: 12px 14px; border-radius: 12px; background: rgb(255 69 58 / .14); color: var(--text); font-weight: 600; }
+.penalties { display: grid; gap: 6px; }
+.penalties div { display: grid; grid-template-columns: 90px 1fr; gap: 10px; font-size: .8125rem; }
+.penalties dt { font-weight: 600; }
+.penalties dd { color: var(--soft); }
