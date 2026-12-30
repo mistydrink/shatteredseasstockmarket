@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bailout, boost, create, setCompany, left, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
+import { bailout, boost, cancelOrder, chat, create, draw, erase, placeOrder, setCompany, left, moveCash, setOpen, setPrice, totals, trade } from '../lib/engine.js'
 
 const fresh = () => create(['a', 'b'], 0, 'x')
 const order = (state, side, qty, stock = 'tonk', user = 'a') =>
@@ -158,4 +158,88 @@ test('players can rename their own company', () => {
   for (const bad of ['', '<b>x</b>', 'x'.repeat(33), ' - ', 5]) assert.throws(() => setCompany(s, 'jaco', bad), /32 letters/)
   assert.throws(() => setCompany(s, 'nobody', 'X'), /no stock/)
   assert.equal(s.stocks.kah.name, undefined)
+})
+
+test('a stop loss sells when the price falls to it', () => {
+  const s = fresh()
+  order(s, 'buy', 5)
+  placeOrder(s, 'a', { side: 'sell', stock: 'tonk', qty: 500, at: 800, thesis: 'cut it' }, 1)
+  assert.equal(s.users.a.orders[0].dir, 'below')
+  setPrice(s, 'tonk', 900, 2)
+  assert.equal(s.users.a.orders.length, 1)
+  setPrice(s, 'tonk', 700, 3)
+  assert.equal(s.users.a.orders.length, 0)
+  assert.deepEqual(s.users.a.pos, {})
+  assert.equal(s.users.a.log[0].auto, true)
+  assert.equal(s.users.a.log[0].price, 700)
+})
+
+test('an auto buy fires when the price rises to it', () => {
+  const s = fresh()
+  placeOrder(s, 'a', { side: 'buy', stock: 'tonk', qty: 200, at: 1200 }, 1)
+  setPrice(s, 'tonk', 1300, 2)
+  assert.equal(s.users.a.pos.tonk.q, 200)
+})
+
+test('orders that cannot fill are dropped and logged', () => {
+  const s = fresh()
+  placeOrder(s, 'a', { side: 'buy', stock: 'tonk', qty: 99900, at: 1100 }, 1)
+  setPrice(s, 'tonk', 1100, 2)
+  assert.equal(s.users.a.orders.length, 0)
+  assert.equal(s.users.a.log[0].side, 'missed')
+  assert.match(s.users.a.log[0].why, /cash/)
+})
+
+test('a closed market holds orders until it opens', () => {
+  const s = fresh()
+  placeOrder(s, 'a', { side: 'short', stock: 'tonk', qty: 100, at: 1500 }, 1)
+  setOpen(s, false, 2)
+  setPrice(s, 'tonk', 1600, 3)
+  assert.equal(s.users.a.orders.length, 1)
+  setOpen(s, true, 4)
+  assert.equal(s.users.a.pos.tonk.q, -100)
+})
+
+test('bad orders are refused and orders can be cancelled', () => {
+  const s = fresh()
+  assert.throws(() => placeOrder(s, 'a', { side: 'sell', stock: 'tonk', qty: 100, at: 800 }, 1), /no shares/)
+  assert.throws(() => placeOrder(s, 'a', { side: 'cover', stock: 'tonk', qty: 100, at: 800 }, 1), /no short/)
+  assert.throws(() => placeOrder(s, 'a', { side: 'buy', stock: 'tonk', qty: 100, at: 1000 }, 1), /above or below/)
+  assert.throws(() => placeOrder(s, 'a', { side: 'gift', stock: 'tonk', qty: 100, at: 900 }, 1), /Unknown order/)
+  placeOrder(s, 'a', { side: 'buy', stock: 'tonk', qty: 100, at: 900 }, 1)
+  cancelOrder(s, 'a', s.users.a.orders[0].id)
+  assert.equal(s.users.a.orders.length, 0)
+  assert.throws(() => cancelOrder(s, 'a', 5), /gone/)
+})
+
+test('a thesis is kept with the trade and posted to chat', () => {
+  const s = fresh()
+  trade(s, 'a', { side: 'buy', stock: 'tonk', qty: 100, price: 1000, thesis: '  he wins  the fight ' }, 1)
+  assert.equal(s.users.a.log[0].thesis, 'he wins the fight')
+  assert.equal(s.chat.at(-1).kind, 'trade')
+  assert.throws(() => trade(s, 'a', { side: 'buy', stock: 'tonk', qty: 100, price: 1000, thesis: 'x'.repeat(281) }, 1), /280/)
+})
+
+test('chat keeps the latest messages and slows spam', () => {
+  const s = fresh()
+  chat(s, 'a', 'hello', 0)
+  assert.throws(() => chat(s, 'a', 'again', 500), /Slow down/)
+  assert.throws(() => chat(s, 'a', '   ', 2000), /Write something/)
+  for (let i = 0; i < 160; i++) chat(s, 'b', 'm' + i, 2000 + i * 1000)
+  assert.equal(s.chat.length, 150)
+  assert.equal(s.chat.at(-1).text, 'm159')
+})
+
+test('markers are saved per person and stock', () => {
+  const s = fresh()
+  draw(s, 'a', { stock: 'tonk', note: { kind: 'arrow', t1: 5, p1: 900, t2: 9, p2: 1500 } }, 10)
+  draw(s, 'a', { stock: 'tonk', note: { kind: 'text', t1: 5, p1: 900, text: 'sell here' } }, 10)
+  assert.equal(s.notes.a.tonk.length, 2)
+  assert.notEqual(s.notes.a.tonk[0].id, s.notes.a.tonk[1].id)
+  assert.throws(() => draw(s, 'a', { stock: 'tonk', note: { kind: 'circle', t1: 5, p1: 9 } }, 10), /Unknown marker/)
+  assert.throws(() => draw(s, 'a', { stock: 'tonk', note: { kind: 'level', t1: 5, p1: -1 } }, 10), /Invalid/)
+  erase(s, 'a', { stock: 'tonk', id: s.notes.a.tonk[0].id })
+  assert.equal(s.notes.a.tonk.length, 1)
+  erase(s, 'a', { stock: 'tonk', id: 'all' })
+  assert.equal(s.notes.a.tonk, undefined)
 })
