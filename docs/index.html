@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=0ff2095b">
+<link rel="stylesheet" href="app.css?v=562498a9">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -34,8 +34,9 @@
     <div class="account">
       <button class="bailout" id="bailout" type="button" hidden>Bailout</button>
       <dl id="summary"></dl>
+      <button class="quiet chat-open" id="chatOpen" type="button" aria-expanded="false" aria-label="Chat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.500c4.400 0 7.500 2.600 7.500 5.900S14.400 15.300 10 15.300c-.8 0-1.600-.1-2.300-.3L4 16.800l.9-3.200C3.400 12.500 2.500 11 2.500 9.400 2.500 6.100 5.600 3.500 10 3.500z"/></svg><span>Chat</span><i id="unread" hidden></i></button>
       <button class="me" id="me" type="button" aria-label="Settings"></button>
-      <button class="quiet" id="logout" type="button">Sign out</button>
+      <button class="quiet" id="logout" type="button" aria-label="Sign out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H5v12h3M12 6l4 4-4 4M16 10H8"/></svg><span>Sign out</span></button>
     </div>
   </header>
 
@@ -49,6 +50,7 @@
         <div class="chart-tools">
           <div class="segments" id="ranges" role="group" aria-label="Range"></div>
           <div class="segments" id="styles" role="group" aria-label="Chart style"></div>
+          <div class="segments tools" id="tools" role="group" aria-label="Markers"><button type="button" data-tool="move" aria-label="Move" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l12 6.500-5.500 1.500-2 5.500z"/></svg></button><button type="button" data-tool="level" aria-label="Level" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16" stroke-dasharray="2 2.500"/></svg></button><button type="button" data-tool="arrow" aria-label="Arrow" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 15 5M8 5h7v7"/></svg></button><button type="button" data-tool="text" aria-label="Note" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5h10M10 5v11"/></svg></button><button type="button" data-tool="erase" aria-label="Erase" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div>
           <button class="toggle" id="faces" type="button" aria-pressed="true">Trades</button>
         </div>
       </div>
@@ -110,11 +112,41 @@
         <div><dt>Bailout</dt><dd>If your portfolio drops under ₪10, Misty Conglomerate gives you shares to bring you back to ₪50.</dd></div>
       </dl>
 
+      <h2>Orders at a price</h2>
+      <p>Pick <b>At price</b> in the order box to set an order that waits. It goes through by itself once the stock reaches your price.</p>
+      <dl class="terms">
+        <div><dt>Stop loss</dt><dd>Sell at a price below today's. If the stock falls to it, you get out before it falls further.</dd></div>
+        <div><dt>Take profit</dt><dd>Sell at a price above today's, so you cash in once it gets there.</dd></div>
+        <div><dt>Auto buy</dt><dd>Buy at a price above or below today's. Above catches a breakout, below catches a dip.</dd></div>
+        <div><dt>Short and cover</dt><dd>Work the same way, so you can set a cover above today's price to limit a short that goes wrong.</dd></div>
+      </dl>
+      <p>An order fills at the new price, which can be past your trigger if the price jumps. If you can't afford it when it fires, it's dropped and shows as missed in your activity. Orders wait while the market is closed and check again when it opens. Your waiting orders show as gold lines on the chart, and you can cancel them under the order box or in Portfolios.</p>
+
+      <h2>Thesis</h2>
+      <p>When you buy or short, you can add a thesis saying why. It's posted in chat and shows on the chart when someone hovers your trade, so everyone can see who called it.</p>
+
+      <h2>Drawing on the chart</h2>
+      <dl class="terms">
+        <div><dt>Level</dt><dd>Click to put a line at a price you're watching.</dd></div>
+        <div><dt>Arrow</dt><dd>Drag where you think the price is going. It turns green going up and red going down.</dd></div>
+        <div><dt>Note</dt><dd>Click, type and press Enter.</dd></div>
+        <div><dt>Erase</dt><dd>Click a marker to remove it.</dd></div>
+      </dl>
+      <p>Markers are saved to your account and only you can see them. Switch back to the pointer to move around the chart again.</p>
+
+      <h2>Chat</h2>
+      <p>Open Chat at the top to talk with everyone. Trades with a thesis show up there as cards.</p>
+
       <h2>Reading the chart</h2>
       <p>Faces show who traded and when. Green is a buy or a cover, red is a sell or a short, and gold is a boost. A number means several trades happened close together, so click it to zoom in.</p>
       <p>Faces on the left edge are people holding the stock right now. Each one sits at the average price they got in at.</p>
     </article>
   </main>
+  <aside class="chat" id="chat" aria-label="Chat" hidden>
+    <header><h2>Chat</h2><button class="close" id="chatClose" type="button" aria-label="Close chat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></header>
+    <div class="messages" id="messages" role="log" tabindex="0"></div>
+    <form class="say" id="say"><input id="line" maxlength="300" autocomplete="off" aria-label="Message"><button type="submit">Send</button></form>
+  </aside>
 </div>
 
 <dialog id="settings" class="settings" aria-label="Settings">
@@ -131,6 +163,6 @@
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=0ff2095b"></script>
+<script type="module" src="app.js?v=562498a9"></script>
 </body>
 </html>
