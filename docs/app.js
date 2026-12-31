@@ -1,11 +1,11 @@
-import { Chart } from './chart.js?v=9b60ee5f'
-import { API } from './config.js?v=9b60ee5f'
-import { Marks } from './marks.js?v=9b60ee5f'
-import { Tools } from './tools.js?v=9b60ee5f'
-import { Casino } from './casino.js?v=9b60ee5f'
-import { photo, shrink } from './picture.js?v=9b60ee5f'
-import { Gram } from './gram.js?v=9b60ee5f'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=9b60ee5f'
+import { Chart } from './chart.js?v=1b5a5d49'
+import { API } from './config.js?v=1b5a5d49'
+import { Marks } from './marks.js?v=1b5a5d49'
+import { Tools } from './tools.js?v=1b5a5d49'
+import { Casino } from './casino.js?v=1b5a5d49'
+import { photo, shrink } from './picture.js?v=1b5a5d49'
+import { Gram } from './gram.js?v=1b5a5d49'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=1b5a5d49'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
