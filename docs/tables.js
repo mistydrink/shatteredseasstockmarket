@@ -1,5 +1,5 @@
-import { card } from './casino.js?v=181d77bb'
-import { EXAMPLES, HANDS } from './hands.js?v=181d77bb'
+import { card } from './casino.js?v=fa000d48'
+import { EXAMPLES, HANDS } from './hands.js?v=fa000d48'
 
 const PHASES = { betting: 'Place your bets', playing: 'Playing', done: 'Hand over', preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Showdown' }
 const OUTCOMES = { win: 'Win', blackjack: 'Blackjack', push: 'Push', lose: 'Lose', bust: 'Bust' }
@@ -122,7 +122,7 @@ export class Live {
     const cards = table.game === 'blackjack' ? seat.cards : seat.hole
     const status = table.game === 'blackjack'
       ? seat.result ? `${OUTCOMES[seat.result.outcome]}${seat.result.pay ? ` ${cash(seat.result.pay)}` : ''}` : seat.bet ? `Bet ${cash(seat.bet)}` : seat.waiting ? 'Next hand' : ''
-      : seat.result?.won ? `Won ${cash(seat.result.won)}` : seat.folded ? 'Folded' : seat.allin ? 'All in' : seat.street ? `Bet ${cash(seat.street)}` : seat.waiting ? 'Next hand' : ''
+      : seat.result?.won ? `Won ${cash(seat.result.won)}` : seat.folded ? 'Folded' : seat.allin ? 'All in' : seat.last ?? (seat.street ? `Bet ${cash(seat.street)}` : seat.waiting ? 'Next hand' : '')
     return `<div class="seat ${turn ? 'turn' : ''} ${seat.id === me ? 'mine' : ''} ${seat.folded ? 'folded' : ''}">
       <div class="seat-cards">${(cards ?? []).map(n => card(n, n < 0)).join('')}</div>
       <div class="seat-who">${faceOf(seat.id)}<span><b>${esc(nameOf(seat.id))}</b><small>${cash(seat.chips)}</small></span>${table.game === 'blackjack' && seat.value ? `<em>${seat.value}</em>` : ''}</div>
