@@ -1,11 +1,12 @@
-import { Chart } from './chart.js?v=69a4a8cb'
-import { API } from './config.js?v=69a4a8cb'
-import { Marks } from './marks.js?v=69a4a8cb'
-import { Tools } from './tools.js?v=69a4a8cb'
-import { Casino } from './casino.js?v=69a4a8cb'
-import { photo, shrink } from './picture.js?v=69a4a8cb'
-import { Gram } from './gram.js?v=69a4a8cb'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=69a4a8cb'
+import { Chart } from './chart.js?v=f087fc32'
+import { API } from './config.js?v=f087fc32'
+import { Marks } from './marks.js?v=f087fc32'
+import { Tools } from './tools.js?v=f087fc32'
+import { Casino } from './casino.js?v=f087fc32'
+import { photo, shrink } from './picture.js?v=f087fc32'
+import { Gram } from './gram.js?v=f087fc32'
+import { Live } from './tables.js?v=f087fc32'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=f087fc32'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -35,6 +36,7 @@ let marks = null
 let tools = null
 let casino = null
 let gram = null
+let live = null
 let timer = null
 let round = 0
 
@@ -63,7 +65,7 @@ const current = () => data.stocks.find(stock => stock.id === ui.stock)
 const esc = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
 const ticker = stock => stock.id.toUpperCase()
 const mine = () => data.me.id === ui.stock
-const PAGES = { market: 'Trade', portfolios: 'Portfolios', gram: 'Shatteredgram', predict: 'Predictions', leaders: 'Leaderboard', guide: 'Guide', 'casino/plinko': 'Plinko', 'casino/dice': 'Dice', 'casino/limbo': 'Limbo', 'casino/mines': 'Mines', 'casino/roulette': 'Roulette', 'casino/blackjack': 'Blackjack', 'casino/keno': 'Keno', 'casino/wheel': 'Wheel' }
+const PAGES = { market: 'Trade', portfolios: 'Portfolios', gram: 'Shatteredgram', predict: 'Predictions', leaders: 'Leaderboard', guide: 'Guide', 'casino/plinko': 'Plinko', 'casino/dice': 'Dice', 'casino/limbo': 'Limbo', 'casino/mines': 'Mines', 'casino/roulette': 'Roulette', 'casino/blackjack': 'Blackjack', 'casino/keno': 'Keno', 'casino/wheel': 'Wheel', 'casino/live': 'Live tables' }
 const page = () => {
   const hash = location.hash.slice(1)
   return Object.hasOwn(PAGES, hash) ? hash : hash === 'casino' ? 'casino/plinko' : 'market'
@@ -508,7 +510,9 @@ function renderPage() {
   $('gramPage').hidden = now !== 'gram'
   $('predictPage').hidden = now !== 'predict'
   $('leadersPage').hidden = now !== 'leaders'
-  $('casinoPage').hidden = !gaming
+  const tableView = now === 'casino/live'
+  $('casinoPage').hidden = !gaming || tableView
+  $('livePage').hidden = !tableView
   $('pages').hidden = gaming
   $('games').hidden = !gaming
   $('market').hidden = gaming
@@ -520,12 +524,13 @@ function renderPage() {
     }
     slide(nav)
   }
-  if (gaming) casino.mount(now.slice(7))
+  if (gaming && !tableView) casino.mount(now.slice(7))
+  if (tableView) live?.render()
   if (!moved) return
   if (now === 'gram') gram?.render()
   if (now === 'predict') renderPredict()
   if (now === 'leaders') renderLeaders()
-  enter($({ market: 'marketPage', portfolios: 'peoplePage', guide: 'guidePage', gram: 'gramPage', predict: 'predictPage', leaders: 'leadersPage' }[now] ?? 'casinoPage'))
+  enter($({ market: 'marketPage', portfolios: 'peoplePage', guide: 'guidePage', gram: 'gramPage', predict: 'predictPage', leaders: 'leadersPage', 'casino/live': 'livePage' }[now] ?? 'casinoPage'))
   if (now === 'guide') guess()
   if (now === 'market' && chart.id) chart.intro()
 }
@@ -730,6 +735,8 @@ function render(before) {
   showNotice()
   gram ??= new Gram($('gram'), { data: () => data, api, send, say, esc, cash, price, amount, ticker, faceOf, nameOf, html, segments, photo, shrink, games: GAME_NAMES, done: DONE, kind: KIND, apply: next => { round++; apply(next) } })
   if (page() === 'gram') gram.render()
+  live ??= new Live($('live'), { data: () => data, send, say, esc, cash, faceOf, nameOf, html, segments, parse })
+  if (page() === 'casino/live') live.render()
   renderPredict()
   renderLeaders()
 
