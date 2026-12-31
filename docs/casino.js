@@ -1,4 +1,4 @@
-import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=9b60ee5f'
+import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=1b5a5d49'
 
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36])
 const WHEEL = [0, 28, 9, 26, 30, 11, 7, 20, 32, 17, 5, 22, 34, 15, 3, 24, 36, 13, 1, 37, 27, 10, 25, 29, 12, 8, 19, 31, 18, 6, 21, 33, 16, 4, 23, 35, 14, 2]
@@ -121,12 +121,12 @@ export class Casino {
       this.ctx.segments(this.$('side'), [['Over', 'over'], ['Under', 'under']], this.over ? 'over' : 'under', side => { this.over = side === 'over'; this.render() })
       const chance = this.over ? 10000 - this.target : this.target
       this.$('diceMult').textContent = multText(diceMult(chance, edge))
-      this.$('diceChance').textContent = (chance / 100000).toFixed(3) + '%'
+      this.$('diceChance').textContent = (chance / 100).toFixed(2) + '%'
       const fill = this.$('fill')
       fill.style.setProperty('--at', this.target / 100 + '%')
       fill.classList.toggle('under', !this.over)
     }
-    if (this.game === 'limbo') this.$('limboChance').textContent = (limboChance(this.limbo, edge) / 1000).toFixed(3) + '%'
+    if (this.game === 'limbo') this.$('limboChance').textContent = limboChance(this.limbo, edge).toFixed(2) + '%'
     if (this.game === 'blackjack') {
       for (const move of this.$('options').querySelectorAll('[data-move]')) move.disabled = !bj || this.dealing || (move.dataset.move === 'double' && bj.p.length !== 2)
     }
