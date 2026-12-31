@@ -1,12 +1,12 @@
-import { Chart } from './chart.js?v=fa000d48'
-import { API } from './config.js?v=fa000d48'
-import { Marks } from './marks.js?v=fa000d48'
-import { Tools } from './tools.js?v=fa000d48'
-import { Casino } from './casino.js?v=fa000d48'
-import { photo, shrink } from './picture.js?v=fa000d48'
-import { Gram } from './gram.js?v=fa000d48'
-import { Live } from './tables.js?v=fa000d48'
-import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=fa000d48'
+import { Chart } from './chart.js?v=7b96d5dd'
+import { API } from './config.js?v=7b96d5dd'
+import { Marks } from './marks.js?v=7b96d5dd'
+import { Tools } from './tools.js?v=7b96d5dd'
+import { Casino } from './casino.js?v=7b96d5dd'
+import { photo, shrink } from './picture.js?v=7b96d5dd'
+import { Gram } from './gram.js?v=7b96d5dd'
+import { Live } from './tables.js?v=7b96d5dd'
+import { coins, enter, pop, reorder, roll, shake, shares, slide } from './motion.js?v=7b96d5dd'
 
 const $ = id => document.getElementById(id)
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -158,6 +158,7 @@ function renderHead() {
 }
 
 function renderBar() {
+  $('shout').hidden = data.me.role !== 'admin'
   const admin = data.me.role === 'admin'
   const label = data.open ? 'Market open' : 'Market closed'
   html($('market'), admin
@@ -717,7 +718,7 @@ function showNotice() {
   try {
     seen = Number(localStorage.getItem('seas-notice') ?? 0)
   } catch {}
-  if (seen >= note.id || $('notice').open) return
+  if (seen >= note.id || $('notice').open || $('shoutBox').open) return
   $('noticeTitle').textContent = note.title
   html($('noticeBody'), `${note.text ? `<p>${esc(note.text)}</p>` : ''}${note.mine ? `<p class="yours">${esc(note.mine)}</p>` : ''}<dl class="penalties">${Object.entries(note.lines ?? {}).map(([id, line]) => `<div><dt>${esc(nameOf(id))}</dt><dd>${esc(line)}</dd></div>`).join('')}</dl>`)
   $('notice').dataset.id = note.id
@@ -1020,6 +1021,25 @@ $('tools').addEventListener('click', e => {
 })
 
 $('chatOpen').addEventListener('click', () => openChat(!ui.chat))
+$('shout').addEventListener('click', () => {
+  $('shoutTitle').value = ''
+  $('shoutText').value = ''
+  $('shoutBox').showModal()
+  $('shoutTitle').focus()
+})
+$('shoutForm').addEventListener('submit', async e => {
+  if (e.submitter?.value !== 'go') return
+  e.preventDefault()
+  const title = $('shoutTitle').value.trim()
+  const text = $('shoutText').value.trim()
+  if (!title) return say('Write a title', true)
+  if (!(await send($('shoutGo'), 'notice', { title, text }, 'Sent to everyone'))) return
+  try {
+    localStorage.setItem('seas-notice', data.notice?.id ?? 0)
+  } catch {}
+  if ($('shoutPost').checked) await send($('shoutGo'), 'post', { text: text ? `${title}. ${text}` : title })
+  $('shoutBox').close()
+})
 $('chatClose').addEventListener('click', () => openChat(false))
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.chat && !$('settings').open) openChat(false) })
 
