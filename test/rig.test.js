@@ -75,3 +75,11 @@ test('poker hands rank correctly', () => {
   assert.deepEqual(wheel.slice(0, 2), [4, 5])
   assert.ok(compare(royal, quads) > 0 && compare(quads, wheel) > 0 && compare(wheel, pair) > 0)
 })
+
+test('hand names work before and after the flop', async () => {
+  const { handRank } = await import('../lib/cards.js')
+  const { EXAMPLES } = await import('../docs/hands.js')
+  EXAMPLES.forEach((cards, i) => assert.equal(handRank(cards), i))
+  assert.equal(handRank([0, 13]), 1)
+  assert.equal(handRank([0, 14]), 0)
+})
