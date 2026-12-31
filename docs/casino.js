@@ -1,4 +1,4 @@
-import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=c8ab73c5'
+import { diceMult, kenoTable, limboChance, plinkoTable, wheelSegments, WHEEL_SIZE } from './odds.js?v=69a4a8cb'
 
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36])
 const WHEEL = [0, 28, 9, 26, 30, 11, 7, 20, 32, 17, 5, 22, 34, 15, 3, 24, 36, 13, 1, 37, 27, 10, 25, 29, 12, 8, 19, 31, 18, 6, 21, 33, 16, 4, 23, 35, 14, 2]
@@ -29,6 +29,7 @@ export class Casino {
     this.held = 0
     this.risk = 'medium'
     this.rows = 12
+    this.drops = 1
     this.target = 5000
     this.over = true
     this.limbo = 200
@@ -71,7 +72,7 @@ export class Casino {
       wheel: '<div class="spinner"><canvas id="spinner" role="img" aria-label="Wheel"></canvas><span class="pointer"></span><p class="landed" id="wheelHit"></p></div><div class="legend" id="legend"></div>'
     }[game]
     this.$('options').innerHTML = {
-      plinko: '<label>Risk</label><div class="segments" id="risk"></div><label for="rows">Rows</label><input type="range" id="rows" min="8" max="16" step="1"><p class="value" id="rowsShown"></p>',
+      plinko: '<label>Risk</label><div class="segments" id="risk"></div><label for="rows">Rows</label><input type="range" id="rows" min="8" max="16" step="1"><p class="value" id="rowsShown"></p><label for="balls">Balls</label><input id="balls" inputmode="numeric" autocomplete="off">',
       dice: '<label>Roll</label><div class="segments" id="side"></div><div class="pair"><div><label for="diceTarget">Target</label><input id="diceTarget" inputmode="decimal"></div><div><label>Payout</label><p class="value" id="diceMult"></p></div></div><label>Win chance</label><p class="value" id="diceChance"></p>',
       limbo: '<label for="limboTarget">Target</label><input id="limboTarget" inputmode="decimal"><label>Win chance</label><p class="value" id="limboChance"></p>',
       mines: '<label for="mineCount">Mines</label><input type="range" id="mineCount" min="1" max="24" step="1"><p class="value" id="minesShown"></p><div class="pair" id="minePay"><div><label>Now</label><p class="value" id="mineNow"></p></div><div><label>Next tile</label><p class="value" id="mineNext"></p></div></div>',
@@ -82,6 +83,7 @@ export class Casino {
     }[game]
     if (game === 'plinko') {
       this.$('rows').value = this.rows
+      this.$('balls').value = this.drops
       new ResizeObserver(() => this.board()).observe(this.$('stage'))
     }
     if (game === 'dice') {
@@ -176,8 +178,8 @@ export class Casino {
       play.className = 'primary play' + (mines && this.game === 'mines' ? ' cash' : '')
       play.textContent = this.game === 'blackjack' ? (bj ? 'In play' : 'Deal') : this.game === 'mines' && mines
         ? `Cash out ${this.ctx.cash(Math.floor(mines.bet * mines.mult / 10000))}`
-        : { roulette: 'Spin', plinko: 'Drop' }[this.game] ?? 'Bet'
-      play.disabled = (busy && this.game !== 'plinko') || !data.casino.open || (this.game === 'mines' && mines && !mines.open.length) || (this.game === 'blackjack' && Boolean(bj)) || (this.game === 'keno' && !this.picks.size)
+        : { roulette: 'Spin', plinko: this.drops > 1 ? `Drop ${this.drops}` : 'Drop' }[this.game] ?? 'Bet'
+      play.disabled = (busy && this.game !== 'plinko') || (this.game === 'plinko' && this.dropping) || !data.casino.open || (this.game === 'mines' && mines && !mines.open.length) || (this.game === 'blackjack' && Boolean(bj)) || (this.game === 'keno' && !this.picks.size)
     }
     this.feed()
   }
@@ -218,6 +220,11 @@ export class Casino {
     })
     this.$('controls').addEventListener('input', e => {
       if (e.target.id === 'rows') { this.rows = Number(e.target.value); this.render(); this.board() }
+      if (e.target.id === 'balls') {
+        const n = Math.floor(Number(e.target.value))
+        this.drops = Number.isFinite(n) ? Math.min(100, Math.max(1, n)) : 1
+        this.render()
+      }
       if (e.target.id === 'mineCount') { this.mineCount = Number(e.target.value); this.render() }
       if (e.target.id === 'diceTarget') {
         const v = Math.round(Number(e.target.value) * 100)
@@ -292,8 +299,15 @@ export class Casino {
     this.render()
     try {
       if (this.game === 'plinko') {
-        const out = await this.call('plinko', { bet: amount, rows: this.rows, risk: this.risk }, true)
-        if (out) this.drop(out, amount)
+        const count = this.drops
+        this.dropping = true
+        for (let i = 0; i < count && this.game === 'plinko'; i++) {
+          if (i) await new Promise(resolve => setTimeout(resolve, 180))
+          const out = await this.call('plinko', { bet: amount, rows: this.rows, risk: this.risk }, true)
+          if (!out) break
+          this.drop(out, amount)
+        }
+        this.dropping = false
       }
       if (this.game === 'dice') {
         const out = await this.call('dice', { bet: amount, target: this.target, over: this.over }, true)
