@@ -1,4 +1,5 @@
-import { card } from './casino.js?v=f087fc32'
+import { card } from './casino.js?v=181d77bb'
+import { EXAMPLES, HANDS } from './hands.js?v=181d77bb'
 
 const PHASES = { betting: 'Place your bets', playing: 'Playing', done: 'Hand over', preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Showdown' }
 const OUTCOMES = { win: 'Win', blackjack: 'Blackjack', push: 'Push', lose: 'Lose', bust: 'Bust' }
@@ -23,6 +24,7 @@ export class Live {
           </div>
           <ol class="table-log" id="tableLog"></ol>
         </section>
+        <aside class="hands" id="hands" hidden></aside>
         <aside class="deal-panel" id="dealPanel" hidden>
           <label>Seats</label><div class="stepper"><button type="button" data-l="seats:-1" aria-label="Fewer seats">−</button><b id="seatCount"></b><button type="button" data-l="seats:1" aria-label="More seats">+</button></div>
           <label>Dealer</label><div class="segments" id="dealerPick"></div>
@@ -165,6 +167,9 @@ export class Live {
     this.$('raiseTo').hidden = !(myTurn && table.game === 'poker')
     if (myTurn && table.game === 'poker' && document.activeElement !== this.$('raiseTo') && !this.$('raiseTo').value) this.$('raiseTo').value = ((round.max + round.raise) / 10000).toFixed(2)
     html(this.$('tableLog'), (table.log ?? []).map(line => `<li>${esc(line.text.replace(/^(\w+)/, id => (data.players.some(player => player.id === id) ? nameOf(id) : id)))}</li>`).join(''))
+    const rank = seat?.rank
+    this.$('hands').hidden = table.game !== 'poker'
+    if (table.game === 'poker') html(this.$('hands'), HANDS.map((name, i) => [name, i]).reverse().map(([name, i]) => `<div class="hand-row ${rank === i ? 'now' : ''}"><b>${name}</b><span>${EXAMPLES[i].map(n => card(n)).join('')}</span></div>`).join(''))
     this.$('dealPanel').hidden = !admin
     if (admin) this.renderAdmin(table, data)
   }
