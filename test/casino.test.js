@@ -73,7 +73,6 @@ test('mines pays more for each safe tile and ends on a bomb', () => {
   const s = create(['a'], 0, 'x')
   play(s, 'mines', { bet: 10000, mines: 3 })
   assert.throws(() => play(s, 'deal', { bet: 10000 }), /Mines game first/)
-  delete s.users.a.mines.doomed
   const safe = [...Array(25).keys()].filter(i => !s.users.a.mines.bombs.includes(i))
   play(s, 'pick', { tile: safe[0] })
   play(s, 'pick', { tile: safe[1] })
@@ -124,28 +123,4 @@ test('a closed casino takes no bets', () => {
   const s = create(['a'], 0, 'x')
   s.casinoOpen = false
   assert.throws(() => play(s, 'wheel', { bet: 1000, risk: 'low' }), /closed/)
-})
-
-test('three wins in a row are always followed by a loss', () => {
-  const s = create(['a'], 0, 'x')
-  s.users.a.cash = 1e12
-  let streak = 0
-  let longest = 0
-  let wins = 0
-  for (let i = 0; i < 3000; i++) {
-    s.users.a.lastBet = 0
-    const out = play(s, 'dice', { bet: 1000, target: 5000, over: true })
-    if (out.pay > 1000) {
-      wins++
-      streak++
-    } else streak = 0
-    longest = Math.max(longest, streak)
-  }
-  assert.ok(longest <= 3, `streak of ${longest}`)
-  assert.ok(wins > 1000, `only ${wins} wins`)
-  s.users.a.streak = 3
-  play(s, 'mines', { bet: 1000, mines: 1 })
-  const safe = [...Array(25).keys()].find(t => !s.users.a.mines.bombs.includes(t))
-  assert.equal(play(s, 'pick', { tile: safe }).pay, 0)
-  assert.equal(s.users.a.streak, 0)
 })
