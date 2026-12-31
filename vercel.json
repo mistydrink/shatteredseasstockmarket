@@ -23,7 +23,7 @@
   ],
   "functions": {
     "api/[action].js": {
-      "includeFiles": "docs/{odds,plinko}.js"
+      "includeFiles": "docs/{odds,plinko,hands}.js"
     }
   }
 }
