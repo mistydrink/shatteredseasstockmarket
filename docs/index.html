@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=fa000d48">
+<link rel="stylesheet" href="app.css?v=7b96d5dd">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -52,6 +52,7 @@
     <div class="account">
       <button class="bailout" id="bailout" type="button" hidden>Bailout</button>
       <dl id="summary"></dl>
+      <button class="quiet chat-open shout" id="shout" type="button" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 8v4h2.500l5 3.500v-11L6 8zM14 7.500a3.500 3.500 0 0 1 0 5M15.800 5.300a6.300 6.300 0 0 1 0 9.400"/></svg><span>Shout</span></button>
       <button class="quiet chat-open" id="chatOpen" type="button" aria-expanded="false" aria-label="Chat"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.500c4.400 0 7.500 2.600 7.500 5.900S14.400 15.300 10 15.300c-.8 0-1.600-.1-2.300-.3L4 16.800l.9-3.200C3.400 12.500 2.500 11 2.500 9.400 2.500 6.100 5.600 3.500 10 3.500z"/></svg><span>Chat</span><i id="unread" hidden></i></button>
       <button class="me" id="me" type="button" aria-label="Settings"></button>
       <button class="quiet" id="logout" type="button" aria-label="Sign out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H5v12h3M12 6l4 4-4 4M16 10H8"/></svg><span>Sign out</span></button>
@@ -276,6 +277,17 @@
   </form>
 </dialog>
 
+<dialog id="shoutBox" class="settings deal">
+  <form method="dialog" id="shoutForm">
+    <h2>Shout</h2>
+    <div class="field"><label for="shoutTitle">Title</label><input id="shoutTitle" maxlength="80" autocomplete="off"></div>
+    <div class="field"><label for="shoutText">Message</label><textarea id="shoutText" maxlength="1500" rows="4"></textarea></div>
+    <label class="secret" for="shoutPost"><input type="checkbox" id="shoutPost" checked><span>Post to Shatteredgram</span></label>
+    <button class="primary" type="submit" value="go" id="shoutGo">Send to everyone</button>
+    <button class="plain" type="submit" value="cancel" formnovalidate>Cancel</button>
+  </form>
+</dialog>
+
 <dialog id="notice" class="settings notice">
   <form method="dialog">
     <h2 id="noticeTitle"></h2>
@@ -307,6 +319,6 @@
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=fa000d48"></script>
+<script type="module" src="app.js?v=7b96d5dd"></script>
 </body>
 </html>
