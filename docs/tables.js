@@ -1,5 +1,5 @@
-import { card } from './casino.js?v=fa000d48'
-import { EXAMPLES, HANDS } from './hands.js?v=fa000d48'
+import { card } from './casino.js?v=7b96d5dd'
+import { EXAMPLES, HANDS } from './hands.js?v=7b96d5dd'
 
 const PHASES = { betting: 'Place your bets', playing: 'Playing', done: 'Hand over', preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Showdown' }
 const OUTCOMES = { win: 'Win', blackjack: 'Blackjack', push: 'Push', lose: 'Lose', bust: 'Bust' }
@@ -74,6 +74,10 @@ export class Live {
       return send(el, 'bet', { table: this.table, amount })
     }
     if (what === 'move') return send(el, 'act', { table: this.table, move: arg })
+    if (what === 'to') {
+      this.$('raiseTo').value = (Number(arg) / 10000).toFixed(2)
+      return
+    }
     if (what === 'raise') {
       const to = parse(this.$('raiseTo').value) * 100
       if (!(to > 0)) return say('Enter what to raise to', true)
@@ -119,15 +123,22 @@ export class Live {
     const round = table.round
     const turn = round?.turn === seat.id
     const left = turn && round.deadline ? Math.max(0, round.deadline - this.ctx.data().now) : 0
-    const cards = table.game === 'blackjack' ? seat.cards : seat.hole
-    const status = table.game === 'blackjack'
-      ? seat.result ? `${OUTCOMES[seat.result.outcome]}${seat.result.pay ? ` ${cash(seat.result.pay)}` : ''}` : seat.bet ? `Bet ${cash(seat.bet)}` : seat.waiting ? 'Next hand' : ''
-      : seat.result?.won ? `Won ${cash(seat.result.won)}` : seat.folded ? 'Folded' : seat.allin ? 'All in' : seat.last ?? (seat.street ? `Bet ${cash(seat.street)}` : seat.waiting ? 'Next hand' : '')
-    return `<div class="seat ${turn ? 'turn' : ''} ${seat.id === me ? 'mine' : ''} ${seat.folded ? 'folded' : ''}">
+    const poker = table.game === 'poker'
+    const cards = poker ? seat.hole : seat.cards
+    const won = poker ? seat.result?.won : seat.result && ['win', 'blackjack'].includes(seat.result.outcome)
+    const status = !poker
+      ? seat.result ? `${OUTCOMES[seat.result.outcome]}${seat.result.pay ? ` ${cash(seat.result.pay)}` : ''}` : seat.waiting ? 'Next hand' : ''
+      : seat.result?.won ? `Won ${cash(seat.result.won)}` : seat.folded ? 'Folded' : seat.allin ? 'All in' : seat.last ?? (seat.waiting ? 'Next hand' : '')
+    const badges = poker && round ? [round.button === seat.id && '<i class="badge dealer-chip">D</i>', round.sb === seat.id && '<i class="badge">SB</i>', round.bb === seat.id && '<i class="badge">BB</i>'].filter(Boolean).join('') : ''
+    const chips = poker ? seat.street : round?.phase !== 'betting' || seat.bet ? seat.bet : 0
+    const named = seat.name ?? (seat.id === me && poker && seat.rank !== undefined ? HANDS[seat.rank] : null)
+    return `<div class="seat ${turn ? 'turn' : ''} ${seat.id === me ? 'mine' : ''} ${seat.folded ? 'folded' : ''} ${won ? 'won' : ''}">
+      ${badges ? `<div class="badges">${badges}</div>` : ''}
       <div class="seat-cards">${(cards ?? []).map(n => card(n, n < 0)).join('')}</div>
-      <div class="seat-who">${faceOf(seat.id)}<span><b>${esc(nameOf(seat.id))}</b><small>${cash(seat.chips)}</small></span>${table.game === 'blackjack' && seat.value ? `<em>${seat.value}</em>` : ''}</div>
-      ${seat.name ? `<p class="seat-hand">${esc(seat.name)}</p>` : ''}
+      <div class="seat-who">${faceOf(seat.id)}<span><b>${esc(nameOf(seat.id))}</b><small>${cash(seat.chips)}</small></span>${!poker && seat.value ? `<em>${seat.value}</em>` : ''}</div>
+      ${named ? `<p class="seat-hand">${esc(named)}</p>` : ''}
       <p class="seat-status">${status}</p>
+      ${chips ? `<span class="bet-chip">${cash(chips)}</span>` : ''}
       ${turn ? `<div class="timer"><i style="--from:${(left / 25000).toFixed(3)};animation-duration:${left}ms"></i></div>` : ''}
     </div>`
   }
@@ -150,7 +161,7 @@ export class Live {
     const queued = table.queue.includes(me)
     const center = table.game === 'blackjack'
       ? `<div class="dealer"><div class="seat-cards">${(round?.d ?? []).map(n => card(n, n < 0)).join('')}</div>${round?.dealerValue ? `<em>${round.dealerValue}</em>` : ''}</div>`
-      : `<div class="board"><div class="seat-cards">${(round?.board ?? []).map(n => card(n)).join('')}${admin && round?.future ? `<span class="future">${round.future.slice(round.board.length).map(n => card(n)).join('')}</span>` : ''}</div>${round ? `<p class="pot">Pot ${cash(round.pot)}</p>` : ''}</div>`
+      : `<div class="board"><div class="seat-cards">${(round?.board ?? []).map(n => card(n)).join('')}${admin && round?.future ? round.future.slice(round.board.length).map(n => `<span class="future">${card(n)}</span>`).join('') : Array.from({ length: 5 - (round?.board?.length ?? 0) }, () => '<span class="slot"></span>').join('')}</div>${round ? `<p class="pot">Pot ${cash(round.pot)}</p>` : ''}</div>`
     html(this.$('felt'), `<div class="felt-head"><b>${esc(table.name)}</b><span>${round ? PHASES[round.phase] : 'Waiting for players'}</span></div>${center}<div class="seats" style="--n:${table.seats}">${table.seated.map(item => this.seatHtml(table, item, me)).join('')}${Array.from({ length: Math.max(0, table.seats - table.seated.length) }, () => '<div class="seat empty"><p>Open seat</p></div>').join('')}</div>`)
     this.$('liveJoin').hidden = Boolean(seat) || queued
     this.$('liveLeave').hidden = !seat && !queued
@@ -161,11 +172,17 @@ export class Live {
     if (myTurn && table.game === 'blackjack') moves = `<button type="button" class="primary" data-l="move:hit">Hit</button><button type="button" class="plain" data-l="move:stand">Stand</button>${seat.cards.length === 2 && seat.chips >= seat.bet ? '<button type="button" class="plain" data-l="move:double">Double</button>' : ''}`
     if (myTurn && table.game === 'poker') {
       const owe = round.max - seat.street
-      moves = `<button type="button" class="plain" data-l="move:fold">Fold</button>${owe > 0 ? `<button type="button" class="primary" data-l="move:call">Call ${cash(Math.min(owe, seat.chips))}</button>` : '<button type="button" class="primary" data-l="move:check">Check</button>'}<button type="button" class="plain" data-l="raise">Raise</button><button type="button" class="plain" data-l="move:allin">All in</button>`
+      const pot = round.pot
+      const min = round.max + round.raise
+      const quick = [['Min', min], ['½ pot', round.max + Math.round(pot / 2)], ['Pot', round.max + pot]].filter(([, to]) => to >= min && to - seat.street < seat.chips)
+      moves = `${quick.map(([label, to]) => `<button type="button" class="chip-btn" data-l="to:${to}">${label}</button>`).join('')}<button type="button" class="plain" data-l="move:fold">Fold</button>${owe > 0 ? `<button type="button" class="primary" data-l="move:call">Call ${cash(Math.min(owe, seat.chips))}</button>` : '<button type="button" class="primary" data-l="move:check">Check</button>'}<button type="button" class="plain" data-l="raise">Raise</button><button type="button" class="plain" data-l="move:allin">All in</button>`
     }
-    html(this.$('liveMoves'), moves)
+    const yours = myTurn ? `<span class="your-turn">Your turn · ${Math.ceil(Math.max(0, round.deadline - data.now) / 1000)}s</span>` : ''
+    html(this.$('liveMoves'), yours + moves)
     this.$('raiseTo').hidden = !(myTurn && table.game === 'poker')
-    if (myTurn && table.game === 'poker' && document.activeElement !== this.$('raiseTo') && !this.$('raiseTo').value) this.$('raiseTo').value = ((round.max + round.raise) / 10000).toFixed(2)
+    const turnKey = myTurn ? `${table.id}:${round.phase}:${round.max}:${round.pot}` : ''
+    if (myTurn && table.game === 'poker' && this.turnKey !== turnKey) this.$('raiseTo').value = ((round.max + round.raise) / 10000).toFixed(2)
+    this.turnKey = turnKey
     html(this.$('tableLog'), (table.log ?? []).map(line => `<li>${esc(line.text.replace(/^(\w+)/, id => (data.players.some(player => player.id === id) ? nameOf(id) : id)))}</li>`).join(''))
     const rank = seat?.rank
     this.$('hands').hidden = table.game !== 'poker'
