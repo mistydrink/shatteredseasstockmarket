@@ -7,7 +7,7 @@
 <title>Shattered Seas</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="app.css?v=69a4a8cb">
+<link rel="stylesheet" href="app.css?v=f087fc32">
 </head>
 <body>
 <main id="login" class="login" hidden>
@@ -38,6 +38,7 @@
       <a href="#casino/limbo">Limbo</a>
       <a href="#casino/keno">Keno</a>
       <a href="#casino/wheel">Wheel</a>
+      <a href="#casino/live">Live tables</a>
     </nav>
     <nav class="segments pages" id="pages" aria-label="Pages">
       <a href="#market">Trade</a>
@@ -122,6 +123,10 @@
     <div class="gram" id="gram"></div>
   </main>
 
+  <main class="page live-page" id="livePage" hidden>
+    <div class="live" id="live"></div>
+  </main>
+
   <main class="page predict-page" id="predictPage" hidden>
     <div class="predict">
       <form class="ask" id="ask" hidden>
@@ -204,6 +209,10 @@
 
       <h2>Sending money and shares</h2>
       <p>Open someone's portfolio to send them money or offer them shares for a price you pick. They accept or decline under Offers on their own portfolio, and the shares and cash swap at once. You can only send cash you have free, not cash locked up in a short.</p>
+
+      <h2>Live tables</h2>
+      <p>Under Casino, Live tables has Blackjack and Texas Hold'em that everyone plays together. Pick a table and buy in with chips from your free cash. If every seat is taken, you join the queue and sit down when a seat opens. Your chips go back to your cash when you leave.</p>
+      <p>At Blackjack everyone plays against the dealer: place a bet during the betting window, then hit, stand or double on your turn. Hold'em is played between players with a ₪1 small blind and ₪2 big blind, and the whole pot goes to the winner. Each turn has a timer, so if you run out of time you stand in Blackjack and check or fold in Hold'em.</p>
 
       <h2>Loans</h2>
       <p>Open someone's portfolio and pick Lend money. Set the amount, the interest and a due date. If they accept, the cash moves to them, and they owe back the amount plus interest.</p>
@@ -298,6 +307,6 @@
   <button class="plain" id="done" type="button">Done</button>
 </dialog>
 <p class="toast" id="status" role="status"></p>
-<script type="module" src="app.js?v=69a4a8cb"></script>
+<script type="module" src="app.js?v=f087fc32"></script>
 </body>
 </html>
